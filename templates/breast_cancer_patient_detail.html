@@ -1,437 +1,237 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Breast Cancer Cytology Report | {{ patient.patient_name }}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% extends "base.html" %}
 
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
-        body {
-            background: linear-gradient(135deg, #020617, #0f172a, #1e293b);
-            color: white;
-            min-height: 100vh;
-            padding: 40px 20px;
-        }
-        .container {
-            width: 92%;
-            max-width: 1300px;
-            margin: 0 auto;
-            background: rgba(255, 255, 255, 0.07);
-            padding: 35px;
-            border-radius: 22px;
-            box-shadow: 0 25px 50px rgba(0,0,0,0.4);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-        }
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 25px;
-            flex-wrap: wrap;
-            gap: 15px;
-        }
-        .header h2 {
-            font-size: 24px;
-            font-weight: 700;
-            color: #ec4899;
-        }
-        .actions {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .btn {
-            padding: 9px 18px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: 500;
-            text-decoration: none;
-            transition: 0.3s;
-            cursor: pointer;
-            border: none;
-            color: white;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .btn-download {
-            background: linear-gradient(135deg, #ec4899, #be185d);
-        }
-        .btn-download:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(236,72,153,0.4);
-        }
-        .btn-print {
-            background: linear-gradient(135deg, #10b981, #047857);
-        }
-        .btn-print:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(16,185,129,0.4);
-        }
-        .btn-back {
-            background: rgba(255, 255, 255, 0.12);
-        }
-        .btn-back:hover {
-            background: rgba(255, 255, 255, 0.2);
-            transform: translateY(-2px);
-        }
+{% set topbar_title = "Breast Cytology Clinical Analytics" %}
+{% set topbar_badge = "Oncology Cytology Module" %}
 
-        .disclaimer-banner {
-            background: rgba(236, 72, 153, 0.1);
-            border-left: 4px solid #ec4899;
-            padding: 12px 18px;
-            border-radius: 8px;
-            font-size: 12px;
-            color: #cbd5e1;
-            margin-bottom: 30px;
-            line-height: 1.5;
-        }
+{% block title %}Breast Cancer Cytology Report | {{ patient.patient_name }}{% endblock %}
 
-        .hero {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            padding: 30px;
-            border-radius: 20px;
-            margin-bottom: 35px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 20px;
-        }
-        .patient-name {
-            font-size: 30px;
-            font-weight: 700;
-            color: #f8fafc;
-            margin-bottom: 6px;
-        }
-        .patient-meta {
-            font-size: 14px;
-            color: #94a3b8;
-        }
-        .patient-meta span {
-            margin-right: 18px;
-        }
-        .hero-right {
-            text-align: right;
-        }
-        .probability-label {
-            font-size: 12px;
-            text-transform: uppercase;
-            color: #94a3b8;
-            letter-spacing: 0.5px;
-        }
-        .probability {
-            font-size: 42px;
-            font-weight: 700;
-            color: #ec4899;
-            line-height: 1.1;
-        }
-        .badge {
-            display: inline-block;
-            padding: 6px 16px;
-            border-radius: 20px;
-            font-weight: 600;
-            font-size: 13px;
-            color: white;
-            margin-top: 6px;
-        }
-        .low { background: #16a34a; }
-        .moderate { background: #f97316; }
-        .high { background: #dc2626; }
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
 
-        .feature-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-            gap: 18px;
-            margin-bottom: 35px;
-        }
-        .card {
-            padding: 20px;
-            border-radius: 16px;
-            color: white;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-            transition: 0.3s;
-        }
-        .card:hover {
-            transform: translateY(-4px);
-        }
-        .card h4 {
-            margin: 0;
-            font-size: 13px;
-            opacity: 0.85;
-            font-weight: 500;
-        }
-        .card p {
-            font-size: 24px;
-            margin: 10px 0 4px;
-            font-weight: 700;
-        }
-        .card .status-tag {
-            font-size: 11px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            opacity: 0.9;
-        }
-        .normal { background: linear-gradient(135deg, #0284c7, #0369a1); }
-        .warning { background: linear-gradient(135deg, #d97706, #b45309); }
-        .danger { background: linear-gradient(135deg, #dc2626, #991b1b); }
+{% block content %}
+<div class="print-only-header">
+    <strong>MedAI Clinical — Breast Cytology Risk Assessment Report</strong><br>
+    <small>Patient ID: {{ patient.patient_id }} &bull; Assessed: {{ patient.timestamp[:16] }}</small>
+</div>
 
-        .main-layout {
-            display: grid;
-            grid-template-columns: 1.6fr 1.1fr;
-            gap: 30px;
-        }
-        @media (max-width: 900px) {
-            .main-layout {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .panel-box {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            padding: 25px;
-            border-radius: 18px;
-            margin-bottom: 25px;
-        }
-        .panel-title {
-            font-size: 17px;
-            font-weight: 600;
-            color: #ec4899;
-            margin-bottom: 15px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .explanation-text {
-            font-size: 14px;
-            line-height: 1.6;
-            color: #cbd5e1;
-        }
-        .recommendation-list {
-            list-style: none;
-            padding: 0;
-        }
-        .recommendation-list li {
-            position: relative;
-            padding-left: 24px;
-            margin-bottom: 10px;
-            font-size: 14px;
-            color: #cbd5e1;
-            line-height: 1.5;
-        }
-        .recommendation-list li::before {
-            content: "✓";
-            position: absolute;
-            left: 0;
-            color: #ec4899;
-            font-weight: bold;
-        }
-        .alert-item {
-            padding: 10px 14px;
-            border-radius: 10px;
-            background: rgba(239, 68, 68, 0.15);
-            border-left: 4px solid #ef4444;
-            color: #fca5a5;
-            font-size: 13px;
-            margin-bottom: 8px;
-        }
-        .donut-box {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            padding: 25px;
-            border-radius: 18px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 320px;
-        }
-        canvas {
-            max-height: 230px;
-        }
-    </style>
-</head>
-<body>
-
-<div class="container">
-    <div class="header">
-        <h2>🎗️ Breast Cancer Cytology Report</h2>
-        <div class="actions">
-            <a href="{{ url_for('breast_cancer_download_report', patient_id=patient.patient_id) }}" class="btn btn-download">📥 Download PDF</a>
-            <button onclick="window.print()" class="btn btn-print">🖨️ Print</button>
-            <a href="{{ url_for('breast_cancer_history') }}" class="btn btn-back">← Back to History</a>
-        </div>
+<div class="page-header">
+    <div class="page-header-copy">
+        <span class="page-eyebrow">Oncology Cytopathology Dossier</span>
+        <h1 class="page-title">Breast Cancer Cytology Report</h1>
+        <p class="page-subtitle">Fine-needle aspiration nuclear morphometry breakdown, malignancy gauge, and clinical guidance.</p>
     </div>
-
-    <div class="disclaimer-banner">
-        ⚕️ <strong>Clinical Decision Support Disclaimer:</strong> This report presents statistical malignancy modeling based on the Wisconsin Diagnostic Breast Cancer (WDBC) feature set. It is intended for educational screening and decision support only, not an official histological diagnosis. Biopsy confirmation is required.
-    </div>
-
-    <div class="hero">
-        <div class="hero-left">
-            <div class="patient-name">{{ patient.patient_name }}</div>
-            <div class="patient-meta">
-                <span><strong>ID:</strong> {{ patient.patient_id }}</span>
-                <span><strong>Age:</strong> {{ patient.age }} yrs</span>
-                <span><strong>Classification:</strong>
-                    <strong style="color: {% if patient.result == 'Malignant' %}#f87171{% else %}#4ade80{% endif %};">
-                        {{ patient.result }}
-                    </strong>
-                </span>
-                <span><strong>Date:</strong> {{ patient.timestamp[:16] if patient.timestamp else 'N/A' }}</span>
-            </div>
-        </div>
-        <div class="hero-right">
-            <div class="probability-label">Statistical Malignancy Probability</div>
-            <div class="probability">{{ patient.probability }}%</div>
-            <div class="badge
-                {% if patient.risk_level == 'LOW' %}low
-                {% elif patient.risk_level == 'MODERATE' %}moderate
-                {% else %}high{% endif %}">
-                {{ patient.risk_level }} (STATISTICAL TIER)
-            </div>
-        </div>
-    </div>
-
-    <!-- METRIC CARDS -->
-    <div class="feature-grid">
-        <div class="card {{ patient.radius_status_class }}">
-            <h4>Mean Radius</h4>
-            <p>{{ patient.mean_radius }}</p>
-            <div class="status-tag">{{ patient.radius_status }}</div>
-        </div>
-
-        <div class="card {{ patient.texture_status_class }}">
-            <h4>Mean Texture</h4>
-            <p>{{ patient.mean_texture }}</p>
-            <div class="status-tag">{{ patient.texture_status }}</div>
-        </div>
-
-        <div class="card {{ patient.perimeter_status_class }}">
-            <h4>Mean Perimeter</h4>
-            <p>{{ patient.mean_perimeter }}</p>
-            <div class="status-tag">{{ patient.perimeter_status }}</div>
-        </div>
-
-        <div class="card {{ patient.area_status_class }}">
-            <h4>Mean Area</h4>
-            <p>{{ patient.mean_area }}</p>
-            <div class="status-tag">{{ patient.area_status }}</div>
-        </div>
-
-        <div class="card {{ patient.concavity_status_class }}">
-            <h4>Mean Concavity</h4>
-            <p>{{ patient.mean_concavity }}</p>
-            <div class="status-tag">{{ patient.concavity_status }}</div>
-        </div>
-
-        <div class="card {{ patient.concave_points_status_class }}">
-            <h4>Concave Points</h4>
-            <p>{{ patient.mean_concave_points }}</p>
-            <div class="status-tag">{{ patient.concave_points_status }}</div>
-        </div>
-    </div>
-
-    <!-- MAIN TWO-COLUMN LAYOUT -->
-    <div class="main-layout">
-        <div class="left-col">
-            <!-- CLINICAL EXPLANATION -->
-            <div class="panel-box">
-                <div class="panel-title">🧠 AI Cytological Assessment Explanation</div>
-                <div class="explanation-text">
-                    {{ patient.explanation }}
-                </div>
-            </div>
-
-            <!-- RECOMMENDATIONS -->
-            <div class="panel-box">
-                <div class="panel-title">📋 Clinical Recommendations & Action Plan</div>
-                <ul class="recommendation-list">
-                    {% for rec in patient.recommendations %}
-                    <li>{{ rec }}</li>
-                    {% endfor %}
-                </ul>
-            </div>
-
-            <!-- ALERTS -->
-            {% if patient.alerts %}
-            <div class="panel-box">
-                <div class="panel-title" style="color: #f87171;">⚠️ Cytological Alerts Detected</div>
-                {% for alert in patient.alerts %}
-                <div class="alert-item">{{ alert }}</div>
-                {% endfor %}
-            </div>
-            {% endif %}
-        </div>
-
-        <div class="right-col">
-            <!-- DONUT GAUGE CHART -->
-            <div class="donut-box">
-                <h4 style="margin-bottom: 12px; font-size: 14px; color: #94a3b8;">Malignancy Probability</h4>
-                <canvas id="riskGauge"></canvas>
-            </div>
-
-            <!-- RISK INTELLIGENCE SUMMARY -->
-            <div class="panel-box" style="margin-top: 25px;">
-                <div class="panel-title">🔬 Risk Intelligence Engine</div>
-                <p style="font-size: 14px; color: #cbd5e1; margin-bottom: 8px;">
-                    <strong>Primary Nuclear Indicator:</strong> {{ patient.key_driver }}
-                </p>
-                <p style="font-size: 14px; color: #cbd5e1; margin-bottom: 8px;">
-                    <strong>Model Confidence:</strong> {{ patient.confidence }}%
-                </p>
-                <p style="font-size: 14px; color: #cbd5e1;">
-                    <strong>Cytological Outlook:</strong> {{ patient.trend }}
-                </p>
-            </div>
-        </div>
+    <div class="page-header-actions no-print">
+        <a href="{{ url_for('breast_cancer_download_report', patient_id=patient.patient_id) }}" class="btn btn-primary btn-download">Download PDF</a>
+        <button type="button" onclick="window.print()" class="btn btn-lavender btn-print">Print Report</button>
+        <a href="{{ url_for('breast_cancer_history') }}" class="btn btn-secondary">Back to History</a>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Dashboard</a>
     </div>
 </div>
 
+<div class="disclaimer-banner no-print">
+    <span class="protocol-banner-icon" aria-hidden="true">&#9432;</span>
+    <div>
+        <strong>Clinical Decision Support:</strong> Quantitative FNA nuclear analysis assists pathology screening and must be verified with confirmatory tissue diagnostics.
+    </div>
+</div>
+
+<section class="hero-card" aria-label="Patient Cytology Overview">
+    <div>
+        <div class="patient-meta-tags">
+            <span class="meta-pill meta-pill-mono">ID: {{ patient.patient_id }}</span>
+            <span class="meta-pill">Age: {{ patient.age }} yrs</span>
+            <span class="diagnosis-pill {% if patient.result == 'Malignant' %}diag-malignant{% else %}diag-benign{% endif %}">{{ patient.result }}</span>
+            <span class="meta-pill">{{ patient.timestamp[:16] }}</span>
+        </div>
+        <h2 class="detail-patient-name">{{ patient.patient_name }}</h2>
+        <div class="hero-stat-row">
+            <span class="probability-value">{{ patient.probability }}%</span>
+            <span class="badge {% if patient.risk_level == 'LOW' %}low badge-low{% elif patient.risk_level == 'MODERATE' %}moderate badge-moderate{% else %}high badge-high{% endif %}">
+                {{ patient.risk_level }} (STATISTICAL TIER)
+            </span>
+        </div>
+        <p class="text-muted text-sm" style="margin: 0;">Statistical malignancy probability computed from Wisconsin Breast Cancer nuclear morphometric measurements.</p>
+    </div>
+
+    <div class="hero-summary-box">
+        <div class="summary-metric-row">
+            <div class="summary-metric">
+                <span class="summary-metric-label">Predicted Class</span>
+                <span class="summary-metric-value">{{ patient.result }}</span>
+            </div>
+            <div class="summary-metric">
+                <span class="summary-metric-label">Model Confidence</span>
+                <span class="summary-metric-value">{{ patient.confidence }}%</span>
+            </div>
+            <div class="summary-metric">
+                <span class="summary-metric-label">Primary Nuclear Indicator</span>
+                <span class="summary-metric-value">{{ patient.key_driver }}</span>
+            </div>
+            <div class="summary-metric">
+                <span class="summary-metric-label">Cytological Outlook</span>
+                <span class="summary-metric-value">{{ patient.trend }}</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="biomarker-grid-3" aria-label="Nuclear Morphometric Indicators">
+    <article class="biomarker-card {{ patient.radius_status_class }}">
+        <h4>Mean Radius</h4>
+        <div class="biomarker-val">{{ patient.mean_radius }} <span class="biomarker-unit">&mu;m</span></div>
+        <span class="card-status-badge">{{ patient.radius_status }}</span>
+    </article>
+
+    <article class="biomarker-card {{ patient.texture_status_class }}">
+        <h4>Mean Texture</h4>
+        <div class="biomarker-val">{{ patient.mean_texture }}</div>
+        <span class="card-status-badge">{{ patient.texture_status }}</span>
+    </article>
+
+    <article class="biomarker-card {{ patient.perimeter_status_class }}">
+        <h4>Mean Perimeter</h4>
+        <div class="biomarker-val">{{ patient.mean_perimeter }} <span class="biomarker-unit">&mu;m</span></div>
+        <span class="card-status-badge">{{ patient.perimeter_status }}</span>
+    </article>
+
+    <article class="biomarker-card {{ patient.area_status_class }}">
+        <h4>Mean Area</h4>
+        <div class="biomarker-val">{{ patient.mean_area }} <span class="biomarker-unit">&mu;m&sup2;</span></div>
+        <span class="card-status-badge">{{ patient.area_status }}</span>
+    </article>
+
+    <article class="biomarker-card {{ patient.concavity_status_class }}">
+        <h4>Mean Concavity</h4>
+        <div class="biomarker-val">{{ patient.mean_concavity }}</div>
+        <span class="card-status-badge">{{ patient.concavity_status }}</span>
+    </article>
+
+    <article class="biomarker-card {{ patient.concave_points_status_class }}">
+        <h4>Concave Points</h4>
+        <div class="biomarker-val">{{ patient.mean_concave_points }}</div>
+        <span class="card-status-badge">{{ patient.concave_points_status }}</span>
+    </article>
+</section>
+
+<div class="detail-main-layout">
+    <div class="detail-col">
+        <section class="panel-box">
+            <div class="panel-header">
+                <h4>AI Clinical Explanation</h4>
+            </div>
+            <p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--text-secondary);">{{ patient.explanation }}</p>
+        </section>
+
+        <section class="panel-box">
+            <div class="panel-header">
+                <h4>AI Clinical Recommendation</h4>
+            </div>
+            <ul class="rec-list">
+                {% for rec in patient.recommendations %}
+                <li class="rec-item">{{ rec }}</li>
+                {% endfor %}
+            </ul>
+        </section>
+
+        <section class="panel-box">
+            <div class="panel-header">
+                <h4>Clinical Risk Alerts</h4>
+            </div>
+            {% if patient.alerts %}
+            <ul class="alert-list">
+                {% for alert in patient.alerts %}
+                <li class="alert-item">{{ alert }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="rec-item">No acute cytological escalation alerts flagged for this profile.</div>
+            {% endif %}
+        </section>
+    </div>
+
+    <div class="detail-col">
+        <section class="panel-box">
+            <div class="panel-header">
+                <h4>Malignancy Probability Gauge</h4>
+            </div>
+            <div class="donut-container">
+                <canvas id="riskGauge"></canvas>
+                <div class="chart-center">
+                    <div class="chart-value">{{ patient.probability }}%</div>
+                    <div class="chart-label">{{ patient.risk_level }}</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel-box">
+            <div class="panel-header">
+                <h4>Risk Intelligence</h4>
+            </div>
+            <div class="intelligence-grid">
+                <div class="intel-cell">
+                    <div class="intel-label">Primary Nuclear Indicator</div>
+                    <div class="intel-val">{{ patient.key_driver }}</div>
+                </div>
+                <div class="intel-cell">
+                    <div class="intel-label">Model Confidence</div>
+                    <div class="intel-val">{{ patient.confidence }}%</div>
+                </div>
+                <div class="intel-cell">
+                    <div class="intel-label">Cytological Outlook</div>
+                    <div class="intel-val">{{ patient.trend }}</div>
+                </div>
+                <div class="intel-cell">
+                    <div class="intel-label">Assessment ID</div>
+                    <div class="intel-val cell-mono">{{ patient.patient_id }}</div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+{% set disease_type = 'breast_cancer' %}
+{% include 'ai_chatbot.html' %}
+{% endblock %}
+
+{% block scripts %}
 <script>
-    const ctx = document.getElementById('riskGauge').getContext('2d');
-    const prob = {{ patient.probability }};
-    const remain = Math.max(0, 100 - prob);
+(function () {
+    const prob = Number("{{ patient.probability }}") || 0;
     const riskLevel = "{{ patient.risk_level }}";
+    const riskColor = riskLevel === "LOW"
+        ? "#16A34A"
+        : (riskLevel === "MODERATE" ? "#D97706" : "#DC2626");
 
-    let color = '#16a34a';
-    if (riskLevel === 'MODERATE') color = '#f97316';
-    if (riskLevel === 'HIGH') color = '#dc2626';
-
-    new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Malignancy Risk', 'Remaining Benign Zone'],
-            datasets: [{
-                data: [prob, remain],
-                backgroundColor: [color, 'rgba(255,255,255,0.1)'],
-                borderWidth: 0
-            }]
-        },
-        options: {
-            cutout: '72%',
-            plugins: {
-                legend: { display: false },
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            return context.label + ': ' + context.raw + '%';
-                        }
+    const ctx = document.getElementById("riskGauge");
+    if (ctx && typeof Chart !== "undefined") {
+        new Chart(ctx, {
+            type: "doughnut",
+            data: {
+                labels: ["Malignancy Risk", "Remaining Margin"],
+                datasets: [{
+                    data: [prob, Math.max(0, 100 - prob)],
+                    backgroundColor: [riskColor, "#DCE4F0"],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "74%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "#FFFFFF",
+                        titleColor: "#1F293D",
+                        bodyColor: "#43526B",
+                        borderColor: "#D5DFEB",
+                        borderWidth: 1
                     }
                 }
             }
-        }
-    });
+        });
+    }
+})();
 </script>
-
-{# Reusable Clinical AI Chatbot Component #}
-{% set disease_type = 'breast_cancer' %}
-{% include 'ai_chatbot.html' %}
-
-</body>
-</html>
+{% endblock %}

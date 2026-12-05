@@ -1,1175 +1,390 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Clinical AI Dashboard | Multi-Disease Clinical AI Platform</title>
+{% extends "base.html" %}
 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+{% set topbar_title = "Platform Dashboard" %}
+{% set topbar_badge = "Enterprise Overview" %}
+
+{% block title %}Clinical AI Dashboard | Multi-Disease Decision Intelligence{% endblock %}
+
+{% block head_extra %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-<style>
-*, *::before, *::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
-body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #0b1329;
-    color: #f8fafc;
-    min-height: 100vh;
-    line-height: 1.5;
-    padding: 24px 16px;
-}
-
-.dashboard-wrapper {
-    max-width: 1400px;
-    margin: 0 auto;
-}
-
-/* =========================================================
-   TOP NAVBAR / HEADER
-   ========================================================= */
-.top-nav {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #1e293b;
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-radius: 16px;
-    padding: 16px 24px;
-    margin-bottom: 24px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-    flex-wrap: wrap;
-    gap: 16px;
-}
-
-.brand-section {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-
-.brand-icon {
-    font-size: 28px;
-    background: rgba(37, 99, 235, 0.15);
-    width: 48px;
-    height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px;
-    border: 1px solid rgba(37, 99, 235, 0.3);
-}
-
-.brand-titles h1 {
-    font-size: 20px;
-    font-weight: 700;
-    color: #f8fafc;
-    letter-spacing: -0.02em;
-}
-
-.brand-titles p {
-    font-size: 13px;
-    color: #94a3b8;
-    margin-top: 2px;
-}
-
-.nav-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 12px;
-    border-radius: 20px;
-}
-
-.status-stable {
-    background: rgba(16, 185, 129, 0.15);
-    color: #10b981;
-    border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.status-warning {
-    background: rgba(245, 158, 11, 0.15);
-    color: #f59e0b;
-    border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-.status-critical {
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-.user-badge {
-    background: rgba(148, 163, 184, 0.1);
-    color: #f8fafc;
-    padding: 6px 14px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 500;
-    border: 1px solid rgba(148, 163, 184, 0.15);
-}
-
-.btn-nav {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 500;
-    text-decoration: none;
-    transition: all 0.2s ease;
-}
-
-.btn-nav-muted {
-    background: rgba(148, 163, 184, 0.12);
-    color: #f8fafc;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.btn-nav-muted:hover {
-    background: rgba(148, 163, 184, 0.2);
-    color: #ffffff;
-    transform: translateY(-1px);
-}
-
-.btn-nav-danger {
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-.btn-nav-danger:hover {
-    background: rgba(239, 68, 68, 0.25);
-    color: #ffffff;
-    transform: translateY(-1px);
-}
-
-/* =========================================================
-   EXECUTIVE KPI SECTION (6 Cards)
-   ========================================================= */
-.section-title {
-    font-size: 14px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #94a3b8;
-    font-weight: 600;
-    margin-bottom: 12px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 16px;
-    margin-bottom: 28px;
-}
-
-.kpi-card {
-    background: #1e293b;
-    border: 1px solid rgba(148, 163, 184, 0.12);
-    border-radius: 14px;
-    padding: 18px 16px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: all 0.2s ease;
-}
-
-.kpi-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(148, 163, 184, 0.25);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-}
-
-.kpi-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-}
-
-.kpi-label {
-    font-size: 12px;
-    font-weight: 500;
-    color: #94a3b8;
-}
-
-.kpi-icon {
-    font-size: 16px;
-}
-
-.kpi-value {
-    font-size: 26px;
-    font-weight: 700;
-    color: #f8fafc;
-    letter-spacing: -0.02em;
-}
-
-.kpi-subtext {
-    font-size: 11px;
-    color: #94a3b8;
-    margin-top: 4px;
-}
-
-.kpi-card-total {
-    border-left: 4px solid #38bdf8;
-}
-
-.kpi-card-heart {
-    border-left: 4px solid #2563eb;
-}
-
-.kpi-card-diabetes {
-    border-left: 4px solid #0284c7;
-}
-
-.kpi-card-cancer {
-    border-left: 4px solid #ec4899;
-}
-
-.kpi-card-high {
-    border-left: 4px solid #ef4444;
-}
-
-.kpi-card-rate {
-    border-left: 4px solid #f59e0b;
-}
-
-/* =========================================================
-   DISEASE MODULE CARDS (3 Cards in 1 Row on Desktop)
-   ========================================================= */
-.module-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-    margin-bottom: 32px;
-}
-
-.disease-card {
-    background: #1e293b;
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-radius: 16px;
-    padding: 22px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: all 0.2s ease;
-    position: relative;
-    overflow: hidden;
-}
-
-.disease-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-}
-
-.disease-card-heart::before {
-    background: #2563eb;
-}
-
-.disease-card-diabetes::before {
-    background: #0284c7;
-}
-
-.disease-card-cancer::before {
-    background: #ec4899;
-}
-
-.disease-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
-}
-
-.card-top {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    margin-bottom: 16px;
-}
-
-.disease-avatar {
-    font-size: 26px;
-    width: 48px;
-    height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px;
-    flex-shrink: 0;
-}
-
-.avatar-heart {
-    background: rgba(37, 99, 235, 0.15);
-    border: 1px solid rgba(37, 99, 235, 0.3);
-}
-
-.avatar-diabetes {
-    background: rgba(2, 132, 199, 0.15);
-    border: 1px solid rgba(2, 132, 199, 0.3);
-}
-
-.avatar-cancer {
-    background: rgba(236, 72, 153, 0.15);
-    border: 1px solid rgba(236, 72, 153, 0.3);
-}
-
-.card-info h3 {
-    font-size: 16px;
-    font-weight: 600;
-    color: #f8fafc;
-}
-
-.card-model-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 2px 8px;
-    border-radius: 6px;
-    margin-top: 4px;
-    background: rgba(148, 163, 184, 0.12);
-    color: #cbd5e1;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.disease-stats-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 14px;
-    background: rgba(11, 19, 41, 0.5);
-    border-radius: 10px;
-    margin-bottom: 16px;
-}
-
-.disease-stat-item {
-    text-align: center;
-}
-
-.stat-label {
-    font-size: 11px;
-    color: #94a3b8;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.stat-num {
-    font-size: 18px;
-    font-weight: 700;
-    color: #f8fafc;
-    margin-top: 2px;
-}
-
-/* Cohort Risk Breakdown Pills */
-.risk-breakdown-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-bottom: 16px;
-}
-
-.risk-pill {
-    padding: 8px 6px;
-    border-radius: 8px;
-    text-align: center;
-    background: rgba(11, 19, 41, 0.4);
-    border: 1px solid rgba(148, 163, 184, 0.1);
-}
-
-.risk-pill-name {
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.risk-pill-count {
-    font-size: 15px;
-    font-weight: 700;
-    margin-top: 2px;
-}
-
-.pill-low .risk-pill-name, .pill-low .risk-pill-count {
-    color: #10b981;
-}
-
-.pill-mod .risk-pill-name, .pill-mod .risk-pill-count {
-    color: #f59e0b;
-}
-
-.pill-high .risk-pill-name, .pill-high .risk-pill-count {
-    color: #ef4444;
-}
-
-.diagnostic-note {
-    font-size: 11px;
-    color: #94a3b8;
-    background: rgba(148, 163, 184, 0.08);
-    padding: 6px 10px;
-    border-radius: 8px;
-    margin-bottom: 16px;
-    border-left: 3px solid #38bdf8;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.card-actions {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr 1fr;
-    gap: 8px;
-}
-
-.btn-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: all 0.2s ease;
-    text-align: center;
-}
-
-.btn-action-primary {
-    background: #2563eb;
-    color: #ffffff;
-}
-
-.btn-action-primary:hover {
-    background: #1d4ed8;
-    transform: translateY(-1px);
-}
-
-.btn-action-diabetes {
-    background: #0284c7;
-    color: #ffffff;
-}
-
-.btn-action-diabetes:hover {
-    background: #0369a1;
-    transform: translateY(-1px);
-}
-
-.btn-action-cancer {
-    background: #ec4899;
-    color: #ffffff;
-}
-
-.btn-action-cancer:hover {
-    background: #db2777;
-    transform: translateY(-1px);
-}
-
-.btn-action-outline {
-    background: rgba(148, 163, 184, 0.1);
-    color: #cbd5e1;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.btn-action-outline:hover {
-    background: rgba(148, 163, 184, 0.18);
-    color: #ffffff;
-    transform: translateY(-1px);
-}
-
-/* =========================================================
-   PLATFORM ANALYTICS CHARTS (2 Columns)
-   ========================================================= */
-.analytics-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
-    margin-bottom: 32px;
-}
-
-.chart-card {
-    background: #1e293b;
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-radius: 16px;
-    padding: 22px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-    display: flex;
-    flex-direction: column;
-}
-
-.chart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-}
-
-.chart-header h3 {
-    font-size: 16px;
-    font-weight: 600;
-    color: #f8fafc;
-}
-
-.chart-header p {
-    font-size: 12px;
-    color: #94a3b8;
-}
-
-.chart-canvas-container {
-    position: relative;
-    height: 280px;
-    width: 100%;
-}
-
-.chart-summary-legend {
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-    margin-top: 16px;
-    padding-top: 14px;
-    border-top: 1px solid rgba(148, 163, 184, 0.12);
-}
-
-.legend-stat {
-    text-align: center;
-}
-
-.legend-stat-title {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.legend-stat-val {
-    font-size: 16px;
-    font-weight: 700;
-    margin-top: 2px;
-}
-
-/* =========================================================
-   RECENT CLINICAL ASSESSMENTS STREAM TABLE
-   ========================================================= */
-.table-card {
-    background: #1e293b;
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-radius: 16px;
-    padding: 22px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-}
-
-.table-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.table-header h3 {
-    font-size: 16px;
-    font-weight: 600;
-    color: #f8fafc;
-}
-
-.table-header p {
-    font-size: 12px;
-    color: #94a3b8;
-}
-
-.table-responsive {
-    width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-.clinical-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    text-align: left;
-}
-
-.clinical-table th {
-    background: rgba(11, 19, 41, 0.6);
-    color: #94a3b8;
-    font-weight: 600;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 12px 14px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
-    white-space: nowrap;
-}
-
-.clinical-table td {
-    padding: 12px 14px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
-    color: #f8fafc;
-    white-space: nowrap;
-    vertical-align: middle;
-}
-
-.clinical-table tr:last-child td {
-    border-bottom: none;
-}
-
-.clinical-table tbody tr:hover {
-    background: rgba(148, 163, 184, 0.05);
-}
-
-.patient-id-badge {
-    font-family: monospace;
-    font-size: 12px;
-    font-weight: 600;
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.1);
-    padding: 4px 8px;
-    border-radius: 6px;
-    border: 1px solid rgba(56, 189, 248, 0.2);
-}
-
-.disease-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 4px 10px;
-    border-radius: 6px;
-}
-
-.disease-tag-heart {
-    background: rgba(37, 99, 235, 0.15);
-    color: #60a5fa;
-    border: 1px solid rgba(37, 99, 235, 0.25);
-}
-
-.disease-tag-diabetes {
-    background: rgba(2, 132, 199, 0.15);
-    color: #38bdf8;
-    border: 1px solid rgba(2, 132, 199, 0.25);
-}
-
-.disease-tag-breast_cancer {
-    background: rgba(236, 72, 153, 0.15);
-    color: #f472b6;
-    border: 1px solid rgba(236, 72, 153, 0.25);
-}
-
-.risk-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
-    border-radius: 6px;
-    text-transform: uppercase;
-}
-
-.risk-low {
-    background: rgba(16, 185, 129, 0.15);
-    color: #10b981;
-    border: 1px solid rgba(16, 185, 129, 0.3);
-}
-
-.risk-moderate {
-    background: rgba(245, 158, 11, 0.15);
-    color: #f59e0b;
-    border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-.risk-high {
-    background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-.btn-detail {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    background: rgba(148, 163, 184, 0.12);
-    color: #f8fafc;
-    text-decoration: none;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    transition: all 0.2s ease;
-}
-
-.btn-detail:hover {
-    background: #2563eb;
-    color: #ffffff;
-    border-color: #2563eb;
-    transform: translateY(-1px);
-}
-
-.empty-cell {
-    text-align: center;
-    padding: 32px 16px;
-    color: #94a3b8;
-    font-size: 13px;
-}
-
-/* =========================================================
-   RESPONSIVE BREAKPOINTS
-   ========================================================= */
-@media (max-width: 1200px) {
-    .kpi-grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
-}
-
-@media (max-width: 1024px) {
-    .module-grid {
-        grid-template-columns: 1fr;
-    }
-    .analytics-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 768px) {
-    body {
-        padding: 16px 12px;
-    }
-    .top-nav {
-        flex-direction: column;
-        align-items: flex-start;
-        padding: 16px;
-    }
-    .nav-actions {
-        width: 100%;
-        justify-content: flex-start;
-    }
-    .kpi-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-    .card-actions {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 480px) {
-    .kpi-grid {
-        grid-template-columns: 1fr;
-    }
-}
-</style>
-</head>
-
-<body>
-
-<div class="dashboard-wrapper">
-
-    <!-- TOP NAVIGATION BAR -->
-    <header class="top-nav">
-        <div class="brand-section">
-            <div class="brand-icon">🏥</div>
-            <div class="brand-titles">
-                <h1>Multi-Disease Clinical AI Platform</h1>
-                <p>Clinical AI Dashboard &bull; Enterprise Intelligence Overview</p>
-            </div>
-        </div>
-        <div class="nav-actions">
-            {% if platform_status == "Critical" %}
-                <span class="status-pill status-critical">&bull; Critical Priority</span>
-            {% elif platform_status == "Warning" %}
-                <span class="status-pill status-warning">&bull; Warning Priority</span>
-            {% else %}
-                <span class="status-pill status-stable">&bull; Platform Stable</span>
-            {% endif %}
-
-            <span class="user-badge">&#x1F468;&#x200D;&#x2695;&#xFE0F; {{ session.get('user', 'Doctor') }}</span>
-            <a href="{{ url_for('change_password') }}" class="btn-nav btn-nav-muted">&#x1F511; Password</a>
-            <a href="{{ url_for('logout') }}" class="btn-nav btn-nav-danger">&#x1F6AA; Logout</a>
-        </div>
-    </header>
-
-    <!-- EXECUTIVE KPI SECTION -->
-    <div class="section-title">
-        <span>&#x1F4CA;</span> Executive Platform KPIs
+{% endblock %}
+
+{% block topbar_actions %}
+    {% if platform_status == "Critical" %}
+        <span class="badge badge-high">&bull; Critical Priority</span>
+    {% elif platform_status == "Warning" %}
+        <span class="badge badge-moderate">&bull; Warning Priority</span>
+    {% else %}
+        <span class="badge badge-low">&bull; Platform Stable</span>
+    {% endif %}
+    <a href="{{ url_for('predict_page') }}" class="btn btn-primary btn-sm">+ New Assessment</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-header-copy">
+        <span class="page-eyebrow">Clinical AI Dashboard</span>
+        <h1 class="page-title">Multi-Disease Clinical AI Platform</h1>
+        <p class="page-subtitle">Enterprise Intelligence Overview &bull; Aggregated patient stratification and model telemetry across all three modules.</p>
     </div>
-    <section class="kpi-grid">
-        <!-- 1. Total Platform Patients -->
-        <div class="kpi-card kpi-card-total">
-            <div class="kpi-header">
-                <span class="kpi-label">Total Platform Patients</span>
-                <span class="kpi-icon">&#x1F3E5;</span>
-            </div>
-            <div class="kpi-value">{{ total_platform_patients }}</div>
-            <div class="kpi-subtext">Across 3 disease modules</div>
-        </div>
-
-        <!-- 2. Cardiovascular Cohort -->
-        <div class="kpi-card kpi-card-heart">
-            <div class="kpi-header">
-                <span class="kpi-label">Heart Disease</span>
-                <span class="kpi-icon">&#x1FAC0;</span>
-            </div>
-            <div class="kpi-value">{{ platform_counts.heart }}</div>
-            <div class="kpi-subtext">{{ platform_percentages.heart }}% of total assessments</div>
-        </div>
-
-        <!-- 3. Diabetes Cohort -->
-        <div class="kpi-card kpi-card-diabetes">
-            <div class="kpi-header">
-                <span class="kpi-label">Diabetes Mellitus</span>
-                <span class="kpi-icon">&#x1FA78;</span>
-            </div>
-            <div class="kpi-value">{{ platform_counts.diabetes }}</div>
-            <div class="kpi-subtext">{{ platform_percentages.diabetes }}% of total assessments</div>
-        </div>
-
-        <!-- 4. Breast Cancer Cohort -->
-        <div class="kpi-card kpi-card-cancer">
-            <div class="kpi-header">
-                <span class="kpi-label">Breast Cancer</span>
-                <span class="kpi-icon">&#x1F397;&#xFE0F;</span>
-            </div>
-            <div class="kpi-value">{{ platform_counts.breast_cancer }}</div>
-            <div class="kpi-subtext">{{ platform_percentages.breast_cancer }}% of total assessments</div>
-        </div>
-
-        <!-- 5. Platform High-Risk Patients -->
-        <div class="kpi-card kpi-card-high">
-            <div class="kpi-header">
-                <span class="kpi-label">High-Risk Patients</span>
-                <span class="kpi-icon">&#x26A0;&#xFE0F;</span>
-            </div>
-            <div class="kpi-value" style="color: #ef4444;">{{ platform_risk.HIGH }}</div>
-            <div class="kpi-subtext">Immediate clinical attention</div>
-        </div>
-
-        <!-- 6. Platform High-Risk Percentage -->
-        <div class="kpi-card kpi-card-rate">
-            <div class="kpi-header">
-                <span class="kpi-label">High-Risk Proportion</span>
-                <span class="kpi-icon">&#x1F4C8;</span>
-            </div>
-            <div class="kpi-value" style="color: #f59e0b;">{{ platform_risk_percentages.HIGH }}%</div>
-            <div class="kpi-subtext">Platform-wide alert threshold</div>
-        </div>
-    </section>
-
-    <!-- DISEASE MODULE CARDS -->
-    <div class="section-title">
-        <span>&#x1F9E0;</span> Clinical Disease Modules &amp; Predictive Engines
+    <div class="page-header-actions no-print">
+        <a href="{{ url_for('heart_analytics') }}" class="btn btn-lavender">Module Analytics</a>
+        <a href="{{ url_for('history') }}" class="btn btn-secondary">Heart History</a>
     </div>
-    <section class="module-grid">
-        <!-- 1. CARDIOVASCULAR DISEASE MODULE -->
-        <div class="disease-card disease-card-heart">
-            <div>
-                <div class="card-top">
-                    <div class="disease-avatar avatar-heart">&#x1FAC0;</div>
-                    <div class="card-info">
-                        <h3>Cardiovascular Disease Module</h3>
-                        <span class="card-model-badge">Engine: Logistic Regression ({{ model_accuracy }}%)</span>
-                    </div>
-                </div>
-
-                <div class="disease-stats-row">
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Assessments</div>
-                        <div class="stat-num">{{ platform_counts.heart }}</div>
-                    </div>
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Platform Share</div>
-                        <div class="stat-num">{{ platform_percentages.heart }}%</div>
-                    </div>
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Model Status</div>
-                        <div class="stat-num" style="color: #10b981; font-size: 14px;">Active</div>
-                    </div>
-                </div>
-
-                <div class="risk-breakdown-row">
-                    <div class="risk-pill pill-low">
-                        <div class="risk-pill-name">Low</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.heart.LOW }}</div>
-                    </div>
-                    <div class="risk-pill pill-mod">
-                        <div class="risk-pill-name">Mod</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.heart.MODERATE }}</div>
-                    </div>
-                    <div class="risk-pill pill-high">
-                        <div class="risk-pill-name">High</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.heart.HIGH }}</div>
-                    </div>
-                </div>
-
-                <div class="diagnostic-note">
-                    &#x1F52C; Diagnostic Analytics: Confusion Matrix, ROC Curve, Feature Importance
-                </div>
-            </div>
-
-            <div class="card-actions">
-                <a href="{{ url_for('predict_page') }}" class="btn-action btn-action-primary">+ New Assessment</a>
-                <a href="{{ url_for('history') }}" class="btn-action btn-action-outline">&#x1F4C1; History</a>
-                <a href="{{ url_for('heart_analytics') }}" class="btn-action btn-action-outline">&#x1F4CA; Analytics</a>
-            </div>
-        </div>
-
-        <!-- 2. DIABETES MELLITUS MODULE -->
-        <div class="disease-card disease-card-diabetes">
-            <div>
-                <div class="card-top">
-                    <div class="disease-avatar avatar-diabetes">&#x1FA78;</div>
-                    <div class="card-info">
-                        <h3>Diabetes Mellitus Module</h3>
-                        <span class="card-model-badge">Engine: Random Forest Classifier (75.32%)</span>
-                    </div>
-                </div>
-
-                <div class="disease-stats-row">
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Assessments</div>
-                        <div class="stat-num">{{ platform_counts.diabetes }}</div>
-                    </div>
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Platform Share</div>
-                        <div class="stat-num">{{ platform_percentages.diabetes }}%</div>
-                    </div>
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Model Status</div>
-                        <div class="stat-num" style="color: #10b981; font-size: 14px;">Active</div>
-                    </div>
-                </div>
-
-                <div class="risk-breakdown-row">
-                    <div class="risk-pill pill-low">
-                        <div class="risk-pill-name">Low</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.diabetes.LOW }}</div>
-                    </div>
-                    <div class="risk-pill pill-mod">
-                        <div class="risk-pill-name">Mod</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.diabetes.MODERATE }}</div>
-                    </div>
-                    <div class="risk-pill pill-high">
-                        <div class="risk-pill-name">High</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.diabetes.HIGH }}</div>
-                    </div>
-                </div>
-
-                <div class="diagnostic-note">
-                    &#x1F52C; Diagnostic Analytics: Glycemic &amp; BMI Profiling, Feature Weights
-                </div>
-            </div>
-
-            <div class="card-actions">
-                <a href="{{ url_for('diabetes_predict_page') }}" class="btn-action btn-action-diabetes">+ New Assessment</a>
-                <a href="{{ url_for('diabetes_history') }}" class="btn-action btn-action-outline">&#x1F4C1; History</a>
-                <a href="{{ url_for('diabetes_analytics') }}" class="btn-action btn-action-outline">&#x1F4CA; Analytics</a>
-            </div>
-        </div>
-
-        <!-- 3. BREAST CANCER CYTOLOGY MODULE -->
-        <div class="disease-card disease-card-cancer">
-            <div>
-                <div class="card-top">
-                    <div class="disease-avatar avatar-cancer">&#x1F397;&#xFE0F;</div>
-                    <div class="card-info">
-                        <h3>Breast Cancer Cytology Module</h3>
-                        <span class="card-model-badge">Engine: Support Vector Machine (RBF) ({{ breast_cancer_accuracy }}%)</span>
-                    </div>
-                </div>
-
-                <div class="disease-stats-row">
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Assessments</div>
-                        <div class="stat-num">{{ platform_counts.breast_cancer }}</div>
-                    </div>
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Platform Share</div>
-                        <div class="stat-num">{{ platform_percentages.breast_cancer }}%</div>
-                    </div>
-                    <div class="disease-stat-item">
-                        <div class="stat-label">Model Status</div>
-                        <div class="stat-num" style="color: #10b981; font-size: 14px;">Active</div>
-                    </div>
-                </div>
-
-                <div class="risk-breakdown-row">
-                    <div class="risk-pill pill-low">
-                        <div class="risk-pill-name">Low</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.breast_cancer.LOW }}</div>
-                    </div>
-                    <div class="risk-pill pill-mod">
-                        <div class="risk-pill-name">Mod</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.breast_cancer.MODERATE }}</div>
-                    </div>
-                    <div class="risk-pill pill-high">
-                        <div class="risk-pill-name">High</div>
-                        <div class="risk-pill-count">{{ disease_risk_distributions.breast_cancer.HIGH }}</div>
-                    </div>
-                </div>
-
-                <div class="diagnostic-note">
-                    &#x1F52C; Diagnostic Analytics: WDBC 30 Nuclear Descriptors &amp; ROC-AUC
-                </div>
-            </div>
-
-            <div class="card-actions">
-                <a href="{{ url_for('breast_cancer_predict_page') }}" class="btn-action btn-action-cancer">+ New Assessment</a>
-                <a href="{{ url_for('breast_cancer_history') }}" class="btn-action btn-action-outline">&#x1F4C1; History</a>
-                <a href="{{ url_for('breast_cancer_analytics') }}" class="btn-action btn-action-outline">&#x1F4CA; Analytics</a>
-            </div>
-        </div>
-    </section>
-
-    <!-- PLATFORM ANALYTICS SECTION (2 CHARTS) -->
-    <div class="section-title">
-        <span>&#x1F4C8;</span> Cross-Disease Platform Analytics
-    </div>
-    <section class="analytics-grid">
-        <!-- Chart 1: Platform Risk Distribution -->
-        <div class="chart-card">
-            <div class="chart-header">
-                <div>
-                    <h3>Platform-wide Risk Distribution</h3>
-                    <p>Aggregate patient stratification across all active modules</p>
-                </div>
-            </div>
-            <div class="chart-canvas-container">
-                <canvas id="riskChart"></canvas>
-            </div>
-            <div class="chart-summary-legend">
-                <div class="legend-stat">
-                    <div class="legend-stat-title" style="color: #10b981;">Low Risk</div>
-                    <div class="legend-stat-val">{{ platform_risk.LOW }} <span style="font-size: 12px; color: #94a3b8;">({{ platform_risk_percentages.LOW }}%)</span></div>
-                </div>
-                <div class="legend-stat">
-                    <div class="legend-stat-title" style="color: #f59e0b;">Moderate Risk</div>
-                    <div class="legend-stat-val">{{ platform_risk.MODERATE }} <span style="font-size: 12px; color: #94a3b8;">({{ platform_risk_percentages.MODERATE }}%)</span></div>
-                </div>
-                <div class="legend-stat">
-                    <div class="legend-stat-title" style="color: #ef4444;">High Risk</div>
-                    <div class="legend-stat-val">{{ platform_risk.HIGH }} <span style="font-size: 12px; color: #94a3b8;">({{ platform_risk_percentages.HIGH }}%)</span></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Chart 2: Disease-wise Risk Breakdown -->
-        <div class="chart-card">
-            <div class="chart-header">
-                <div>
-                    <h3>Disease-wise Risk Breakdown</h3>
-                    <p>Individual risk cohort distribution comparison by clinical pathology</p>
-                </div>
-            </div>
-            <div class="chart-canvas-container">
-                <canvas id="diseaseRiskChart" data-chart="modelChart"></canvas>
-            </div>
-            <div class="chart-summary-legend">
-                <div class="legend-stat">
-                    <div class="legend-stat-title" style="color: #60a5fa;">Heart Disease</div>
-                    <div class="legend-stat-val">{{ platform_counts.heart }} <span style="font-size: 12px; color: #94a3b8;">pts</span></div>
-                </div>
-                <div class="legend-stat">
-                    <div class="legend-stat-title" style="color: #38bdf8;">Diabetes</div>
-                    <div class="legend-stat-val">{{ platform_counts.diabetes }} <span style="font-size: 12px; color: #94a3b8;">pts</span></div>
-                </div>
-                <div class="legend-stat">
-                    <div class="legend-stat-title" style="color: #f472b6;">Breast Cancer</div>
-                    <div class="legend-stat-val">{{ platform_counts.breast_cancer }} <span style="font-size: 12px; color: #94a3b8;">pts</span></div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- RECENT CLINICAL ACTIVITY TABLE -->
-    <section class="table-card">
-        <div class="table-header">
-            <div>
-                <h3>Recent Clinical Activity</h3>
-                <p>Latest cross-module patient assessments ordered chronologically</p>
-            </div>
-        </div>
-
-        <div class="table-responsive">
-            <table class="clinical-table">
-                <thead>
-                    <tr>
-                        <th>Patient Reference</th>
-                        <th>Disease Module</th>
-                        <th>Risk Level</th>
-                        <th>Prediction Probability</th>
-                        <th>Assessment Date</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if recent_assessments and recent_assessments|length > 0 %}
-                        {% for assessment in recent_assessments %}
-                            <tr>
-                                <td>
-                                    <span class="patient-id-badge">#{{ assessment.patient_id }}</span>
-                                </td>
-                                <td>
-                                    <span class="disease-tag disease-tag-{{ assessment.disease_type }}">
-                                        {{ assessment.disease_icon }} {{ assessment.disease_name }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <span class="risk-badge risk-{{ assessment.risk_level | lower }}">
-                                        {{ assessment.risk_level }}
-                                    </span>
-                                </td>
-                                <td>
-                                    {% if assessment.probability is not none %}
-                                        <strong>{{ "%.1f"|format(assessment.probability) }}%</strong>
-                                    {% else %}
-                                        <span style="color: #94a3b8;">N/A</span>
-                                    {% endif %}
-                                </td>
-                                <td style="color: #94a3b8;">
-                                    {{ assessment.timestamp }}
-                                </td>
-                                <td>
-                                    <a href="{{ assessment.detail_url }}" class="btn-detail">View Details &rarr;</a>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    {% else %}
-                        <tr>
-                            <td colspan="6" class="empty-cell">
-                                No clinical assessments recorded yet. Run a new assessment using any of the disease modules above.
-                            </td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
-        </div>
-    </section>
-
 </div>
 
+<!-- EXECUTIVE KPI SECTION -->
+<div class="section-title">Executive Platform KPIs</div>
+<section class="kpi-grid kpi-grid-6">
+    <!-- 1. Total Platform Patients -->
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Total Platform Patients</span>
+            <span class="kpi-icon" aria-hidden="true">&#x1F3E5;</span>
+        </div>
+        <div class="kpi-value">{{ total_platform_patients }}</div>
+        <div class="kpi-subtext">Across 3 disease modules</div>
+    </div>
+
+    <!-- 2. Cardiovascular Cohort -->
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Heart Disease</span>
+            <span class="kpi-icon" aria-hidden="true">&#x1FAC0;</span>
+        </div>
+        <div class="kpi-value kpi-value-primary">{{ platform_counts.heart }}</div>
+        <div class="kpi-subtext">{{ platform_percentages.heart }}% of total assessments</div>
+    </div>
+
+    <!-- 3. Diabetes Cohort -->
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Diabetes Mellitus</span>
+            <span class="kpi-icon" aria-hidden="true">&#x1FA78;</span>
+        </div>
+        <div class="kpi-value kpi-value-primary">{{ platform_counts.diabetes }}</div>
+        <div class="kpi-subtext">{{ platform_percentages.diabetes }}% of total assessments</div>
+    </div>
+
+    <!-- 4. Breast Cancer Cohort -->
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Breast Cancer</span>
+            <span class="kpi-icon kpi-icon-lavender" aria-hidden="true">&#x1F397;&#xFE0F;</span>
+        </div>
+        <div class="kpi-value kpi-value-lavender">{{ platform_counts.breast_cancer }}</div>
+        <div class="kpi-subtext">{{ platform_percentages.breast_cancer }}% of total assessments</div>
+    </div>
+
+    <!-- 5. Platform High-Risk Patients -->
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">High-Risk Patients</span>
+            <span class="badge badge-high">HIGH</span>
+        </div>
+        <div class="kpi-value kpi-value-high">{{ platform_risk.HIGH }}</div>
+        <div class="kpi-subtext">Immediate clinical attention</div>
+    </div>
+
+    <!-- 6. Platform High-Risk Percentage -->
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">High-Risk Proportion</span>
+            <span class="badge badge-moderate">SHARE</span>
+        </div>
+        <div class="kpi-value kpi-value-moderate">{{ platform_risk_percentages.HIGH }}%</div>
+        <div class="kpi-subtext">Platform-wide alert ratio</div>
+    </div>
+</section>
+
+<!-- DISEASE MODULE CARDS -->
+<div class="section-title">Clinical Disease Modules &amp; Predictive Engines</div>
+<section class="module-grid">
+    <!-- 1. CARDIOVASCULAR DISEASE MODULE -->
+    <article class="disease-card disease-card-heart">
+        <div>
+            <div class="card-top">
+                <div class="disease-avatar avatar-heart" aria-hidden="true">&#x1FAC0;</div>
+                <div class="card-info">
+                    <h3>Cardiovascular Disease Module</h3>
+                    <span class="card-model-badge">Engine: Logistic Regression ({{ model_accuracy }}%)</span>
+                </div>
+            </div>
+
+            <div class="disease-stats-row">
+                <div class="disease-stat-item">
+                    <div class="stat-label">Assessments</div>
+                    <div class="stat-num">{{ platform_counts.heart }}</div>
+                </div>
+                <div class="disease-stat-item">
+                    <div class="stat-label">Platform Share</div>
+                    <div class="stat-num">{{ platform_percentages.heart }}%</div>
+                </div>
+                <div class="disease-stat-item">
+                    <div class="stat-label">Model Status</div>
+                    <div class="stat-num kpi-value-low" style="font-size: 13.5px;">Active</div>
+                </div>
+            </div>
+
+            <div class="risk-breakdown-row">
+                <div class="risk-pill pill-low">
+                    <div class="risk-pill-name">Low</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.heart.LOW }}</div>
+                </div>
+                <div class="risk-pill pill-mod">
+                    <div class="risk-pill-name">Mod</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.heart.MODERATE }}</div>
+                </div>
+                <div class="risk-pill pill-high">
+                    <div class="risk-pill-name">High</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.heart.HIGH }}</div>
+                </div>
+            </div>
+
+            <div class="diagnostic-note">Diagnostic Analytics: Confusion Matrix, ROC Curve, Feature Importance</div>
+        </div>
+
+        <div class="card-actions no-print">
+            <a href="{{ url_for('predict_page') }}" class="btn btn-primary btn-action-primary">+ New Assessment</a>
+            <a href="{{ url_for('history') }}" class="btn btn-secondary btn-sm btn-action-secondary">History</a>
+            <a href="{{ url_for('heart_analytics') }}" class="btn btn-lavender btn-sm btn-action-secondary">Analytics</a>
+        </div>
+    </article>
+
+    <!-- 2. DIABETES MELLITUS MODULE -->
+    <article class="disease-card disease-card-diabetes">
+        <div>
+            <div class="card-top">
+                <div class="disease-avatar avatar-diabetes" aria-hidden="true">&#x1FA78;</div>
+                <div class="card-info">
+                    <h3>Diabetes Mellitus Module</h3>
+                    <span class="card-model-badge">Engine: Random Forest Classifier (75.32%)</span>
+                </div>
+            </div>
+
+            <div class="disease-stats-row">
+                <div class="disease-stat-item">
+                    <div class="stat-label">Assessments</div>
+                    <div class="stat-num">{{ platform_counts.diabetes }}</div>
+                </div>
+                <div class="disease-stat-item">
+                    <div class="stat-label">Platform Share</div>
+                    <div class="stat-num">{{ platform_percentages.diabetes }}%</div>
+                </div>
+                <div class="disease-stat-item">
+                    <div class="stat-label">Model Status</div>
+                    <div class="stat-num kpi-value-low" style="font-size: 13.5px;">Active</div>
+                </div>
+            </div>
+
+            <div class="risk-breakdown-row">
+                <div class="risk-pill pill-low">
+                    <div class="risk-pill-name">Low</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.diabetes.LOW }}</div>
+                </div>
+                <div class="risk-pill pill-mod">
+                    <div class="risk-pill-name">Mod</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.diabetes.MODERATE }}</div>
+                </div>
+                <div class="risk-pill pill-high">
+                    <div class="risk-pill-name">High</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.diabetes.HIGH }}</div>
+                </div>
+            </div>
+
+            <div class="diagnostic-note">Diagnostic Analytics: Glycemic &amp; BMI Profiling, Feature Weights</div>
+        </div>
+
+        <div class="card-actions no-print">
+            <a href="{{ url_for('diabetes_predict_page') }}" class="btn btn-primary btn-action-primary">+ New Assessment</a>
+            <a href="{{ url_for('diabetes_history') }}" class="btn btn-secondary btn-sm btn-action-secondary">History</a>
+            <a href="{{ url_for('diabetes_analytics') }}" class="btn btn-lavender btn-sm btn-action-secondary">Analytics</a>
+        </div>
+    </article>
+
+    <!-- 3. BREAST CANCER CYTOLOGY MODULE -->
+    <article class="disease-card disease-card-cancer">
+        <div>
+            <div class="card-top">
+                <div class="disease-avatar avatar-cancer" aria-hidden="true">&#x1F397;&#xFE0F;</div>
+                <div class="card-info">
+                    <h3>Breast Cancer Cytology Module</h3>
+                    <span class="card-model-badge">Engine: Support Vector Machine (RBF) ({{ breast_cancer_accuracy }}%)</span>
+                </div>
+            </div>
+
+            <div class="disease-stats-row">
+                <div class="disease-stat-item">
+                    <div class="stat-label">Assessments</div>
+                    <div class="stat-num">{{ platform_counts.breast_cancer }}</div>
+                </div>
+                <div class="disease-stat-item">
+                    <div class="stat-label">Platform Share</div>
+                    <div class="stat-num">{{ platform_percentages.breast_cancer }}%</div>
+                </div>
+                <div class="disease-stat-item">
+                    <div class="stat-label">Model Status</div>
+                    <div class="stat-num kpi-value-low" style="font-size: 13.5px;">Active</div>
+                </div>
+            </div>
+
+            <div class="risk-breakdown-row">
+                <div class="risk-pill pill-low">
+                    <div class="risk-pill-name">Low</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.breast_cancer.LOW }}</div>
+                </div>
+                <div class="risk-pill pill-mod">
+                    <div class="risk-pill-name">Mod</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.breast_cancer.MODERATE }}</div>
+                </div>
+                <div class="risk-pill pill-high">
+                    <div class="risk-pill-name">High</div>
+                    <div class="risk-pill-count">{{ disease_risk_distributions.breast_cancer.HIGH }}</div>
+                </div>
+            </div>
+
+            <div class="diagnostic-note">Diagnostic Analytics: WDBC 30 Nuclear Descriptors &amp; ROC-AUC</div>
+        </div>
+
+        <div class="card-actions no-print">
+            <a href="{{ url_for('breast_cancer_predict_page') }}" class="btn btn-primary btn-action-primary">+ New Assessment</a>
+            <a href="{{ url_for('breast_cancer_history') }}" class="btn btn-secondary btn-sm btn-action-secondary">History</a>
+            <a href="{{ url_for('breast_cancer_analytics') }}" class="btn btn-lavender btn-sm btn-action-secondary">Analytics</a>
+        </div>
+    </article>
+</section>
+
+<!-- PLATFORM ANALYTICS SECTION (2 CHARTS) -->
+<div class="section-title">Cross-Disease Platform Analytics</div>
+<section class="analytics-grid">
+    <!-- Chart 1: Platform Risk Distribution -->
+    <div class="chart-card">
+        <div class="chart-header">
+            <h3>Platform-wide Risk Distribution</h3>
+            <p>Aggregate patient stratification across all active modules</p>
+        </div>
+        <div class="chart-canvas-container">
+            <canvas id="riskChart"></canvas>
+        </div>
+        <div class="chart-summary-legend">
+            <div class="legend-stat">
+                <div class="legend-stat-title kpi-value-low">Low Risk</div>
+                <div class="legend-stat-val">{{ platform_risk.LOW }} <span class="cell-muted">({{ platform_risk_percentages.LOW }}%)</span></div>
+            </div>
+            <div class="legend-stat">
+                <div class="legend-stat-title kpi-value-moderate">Moderate Risk</div>
+                <div class="legend-stat-val">{{ platform_risk.MODERATE }} <span class="cell-muted">({{ platform_risk_percentages.MODERATE }}%)</span></div>
+            </div>
+            <div class="legend-stat">
+                <div class="legend-stat-title kpi-value-high">High Risk</div>
+                <div class="legend-stat-val">{{ platform_risk.HIGH }} <span class="cell-muted">({{ platform_risk_percentages.HIGH }}%)</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart 2: Disease-wise Risk Breakdown -->
+    <div class="chart-card">
+        <div class="chart-header">
+            <h3>Disease-wise Risk Breakdown</h3>
+            <p>Individual risk cohort distribution comparison by clinical pathology</p>
+        </div>
+        <div class="chart-canvas-container">
+            <canvas id="diseaseRiskChart" data-chart="modelChart"></canvas>
+        </div>
+        <div class="chart-summary-legend">
+            <div class="legend-stat">
+                <div class="legend-stat-title kpi-value-primary">Heart Disease</div>
+                <div class="legend-stat-val">{{ platform_counts.heart }} <span class="cell-muted">pts</span></div>
+            </div>
+            <div class="legend-stat">
+                <div class="legend-stat-title" style="color: #355D71;">Diabetes</div>
+                <div class="legend-stat-val">{{ platform_counts.diabetes }} <span class="cell-muted">pts</span></div>
+            </div>
+            <div class="legend-stat">
+                <div class="legend-stat-title kpi-value-lavender">Breast Cancer</div>
+                <div class="legend-stat-val">{{ platform_counts.breast_cancer }} <span class="cell-muted">pts</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- RECENT CLINICAL ACTIVITY TABLE -->
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">Recent Clinical Activity</h2>
+            <p class="card-subtitle">Latest cross-module patient assessments ordered chronologically</p>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="clinical-table">
+            <thead>
+                <tr>
+                    <th>Patient Reference</th>
+                    <th>Disease Module</th>
+                    <th>Risk Level</th>
+                    <th>Prediction Probability</th>
+                    <th>Assessment Date</th>
+                    <th class="no-print">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_assessments and recent_assessments|length > 0 %}
+                    {% for assessment in recent_assessments %}
+                        <tr>
+                            <td>
+                                <span class="patient-id-badge">#{{ assessment.patient_id }}</span>
+                            </td>
+                            <td>
+                                <span class="disease-tag disease-tag-{{ assessment.disease_type }}">
+                                    {{ assessment.disease_icon }} {{ assessment.disease_name }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="risk-badge risk-{{ assessment.risk_level | lower }}">
+                                    {{ assessment.risk_level }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if assessment.probability is not none %}
+                                    <strong>{{ "%.1f"|format(assessment.probability) }}%</strong>
+                                {% else %}
+                                    <span class="cell-muted">N/A</span>
+                                {% endif %}
+                            </td>
+                            <td class="cell-muted">{{ assessment.timestamp }}</td>
+                            <td class="no-print">
+                                <a href="{{ assessment.detail_url }}" class="btn btn-secondary btn-sm">View Details &rarr;</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="table-empty">
+                            No clinical assessments recorded yet. Run a new assessment using any of the disease modules above.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
 <script>
-// ============================================================
+const lightChartTheme = {
+    tickColor: '#43526B',
+    gridColor: '#DCE4F0',
+    tooltipBg: '#FFFFFF',
+    tooltipTitle: '#1F293D',
+    tooltipBody: '#43526B',
+    tooltipBorder: '#D5DFEB',
+    cardSurface: '#F8FAFD'
+};
+
 // 1. Platform-wide Risk Distribution (Doughnut Chart)
-// ============================================================
 const riskCtx = document.getElementById('riskChart').getContext('2d');
 new Chart(riskCtx, {
     type: 'doughnut',
@@ -1181,8 +396,8 @@ new Chart(riskCtx, {
                 {{ platform_risk.MODERATE }},
                 {{ platform_risk.HIGH }}
             ],
-            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
-            borderColor: '#1e293b',
+            backgroundColor: ['#16A34A', '#D97706', '#DC2626'],
+            borderColor: lightChartTheme.cardSurface,
             borderWidth: 3,
             hoverOffset: 6
         }]
@@ -1194,16 +409,16 @@ new Chart(riskCtx, {
             legend: {
                 position: 'bottom',
                 labels: {
-                    color: '#94a3b8',
-                    font: { family: 'Inter', size: 12 },
+                    color: lightChartTheme.tickColor,
+                    font: { family: 'Inter', size: 12, weight: '500' },
                     padding: 16
                 }
             },
             tooltip: {
-                backgroundColor: '#0b1329',
-                titleColor: '#f8fafc',
-                bodyColor: '#cbd5e1',
-                borderColor: 'rgba(148, 163, 184, 0.2)',
+                backgroundColor: lightChartTheme.tooltipBg,
+                titleColor: lightChartTheme.tooltipTitle,
+                bodyColor: lightChartTheme.tooltipBody,
+                borderColor: lightChartTheme.tooltipBorder,
                 borderWidth: 1,
                 padding: 12,
                 displayColors: true,
@@ -1221,9 +436,7 @@ new Chart(riskCtx, {
     }
 });
 
-// ============================================================
 // 2. Disease-wise Risk Breakdown (Grouped Bar Chart)
-// ============================================================
 const diseaseCtx = document.getElementById('diseaseRiskChart').getContext('2d');
 new Chart(diseaseCtx, {
     type: 'bar',
@@ -1237,7 +450,7 @@ new Chart(diseaseCtx, {
                     {{ disease_risk_distributions.diabetes.LOW }},
                     {{ disease_risk_distributions.breast_cancer.LOW }}
                 ],
-                backgroundColor: '#10b981',
+                backgroundColor: '#16A34A',
                 borderRadius: 6
             },
             {
@@ -1247,7 +460,7 @@ new Chart(diseaseCtx, {
                     {{ disease_risk_distributions.diabetes.MODERATE }},
                     {{ disease_risk_distributions.breast_cancer.MODERATE }}
                 ],
-                backgroundColor: '#f59e0b',
+                backgroundColor: '#D97706',
                 borderRadius: 6
             },
             {
@@ -1257,7 +470,7 @@ new Chart(diseaseCtx, {
                     {{ disease_risk_distributions.diabetes.HIGH }},
                     {{ disease_risk_distributions.breast_cancer.HIGH }}
                 ],
-                backgroundColor: '#ef4444',
+                backgroundColor: '#DC2626',
                 borderRadius: 6
             }
         ]
@@ -1269,16 +482,16 @@ new Chart(diseaseCtx, {
             legend: {
                 position: 'bottom',
                 labels: {
-                    color: '#94a3b8',
-                    font: { family: 'Inter', size: 12 },
+                    color: lightChartTheme.tickColor,
+                    font: { family: 'Inter', size: 12, weight: '500' },
                     padding: 16
                 }
             },
             tooltip: {
-                backgroundColor: '#0b1329',
-                titleColor: '#f8fafc',
-                bodyColor: '#cbd5e1',
-                borderColor: 'rgba(148, 163, 184, 0.2)',
+                backgroundColor: lightChartTheme.tooltipBg,
+                titleColor: lightChartTheme.tooltipTitle,
+                bodyColor: lightChartTheme.tooltipBody,
+                borderColor: lightChartTheme.tooltipBorder,
                 borderWidth: 1,
                 padding: 12
             }
@@ -1287,17 +500,15 @@ new Chart(diseaseCtx, {
             x: {
                 grid: { display: false },
                 ticks: {
-                    color: '#94a3b8',
+                    color: lightChartTheme.tickColor,
                     font: { family: 'Inter', size: 12 }
                 }
             },
             y: {
                 beginAtZero: true,
-                grid: {
-                    color: 'rgba(148, 163, 184, 0.1)'
-                },
+                grid: { color: lightChartTheme.gridColor },
                 ticks: {
-                    color: '#94a3b8',
+                    color: lightChartTheme.tickColor,
                     font: { family: 'Inter', size: 12 },
                     precision: 0
                 }
@@ -1306,6 +517,4 @@ new Chart(diseaseCtx, {
     }
 });
 </script>
-
-</body>
-</html>
+{% endblock %}

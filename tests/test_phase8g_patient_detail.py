@@ -210,17 +210,24 @@ class Phase8GPatientDetailTests(unittest.TestCase):
     # =========================================================================
 
     def test_07_theme_palette_and_styling(self):
-        """Verify approved Phase 8 theme palette (#0b1329, #1e293b, #2563eb)."""
+        """Verify approved Mist Blue & Soft Lavender theme palette and responsive breakpoints."""
         client = self.get_auth_client()
         res = client.get("/patient/PID_PHASE8G_LOW")
+        self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
 
-        self.assertIn("#0b1329", html)  # Deep Navy background
-        self.assertIn("#1e293b", html)  # Slate Card background
-        self.assertIn("#2563eb", html)  # Heart Disease accent
-        self.assertIn("box-sizing: border-box", html)
-        self.assertIn("@media (max-width: 900px)", html)
-        self.assertIn("@media (max-width: 600px)", html)
+        self.assertIn("/static/css/main.css", html)
+        self.assertNotIn("#0b1329", html.lower())  # Old dark theme removed
+
+        css_res = client.get("/static/css/main.css")
+        self.assertEqual(css_res.status_code, 200)
+        css = css_res.get_data(as_text=True).lower()
+        css_res.close()
+        for hex_token in ("#eaf0f7", "#dfe8f3", "#f8fafd", "#5b7fa6", "#968abf", "#1f293d"):
+            self.assertIn(hex_token, css)
+        self.assertIn("box-sizing: border-box", css)
+        self.assertIn("@media (max-width: 1024px)", css)
+        self.assertIn("@media (max-width: 600px)", css)
 
     # =========================================================================
     # 8. Print Optimization (@media print)
@@ -230,13 +237,21 @@ class Phase8GPatientDetailTests(unittest.TestCase):
         """Verify @media print styles hide interactive elements and optimize layout."""
         client = self.get_auth_client()
         res = client.get("/patient/PID_PHASE8G_LOW")
+        self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
 
-        self.assertIn("@media print", html)
-        self.assertIn("page-break-inside: avoid", html)
-        self.assertIn(".btn-download", html)
-        self.assertIn(".btn-print", html)
-        self.assertIn("display: none !important", html)
+        self.assertIn("btn-download", html)
+        self.assertIn("btn-print", html)
+
+        css_res = client.get("/static/css/main.css")
+        self.assertEqual(css_res.status_code, 200)
+        css = css_res.get_data(as_text=True)
+        css_res.close()
+        self.assertIn("@media print", css)
+        self.assertIn("page-break-inside: avoid", css)
+        self.assertIn(".btn-download", css)
+        self.assertIn(".btn-print", css)
+        self.assertIn("display: none !important", css)
 
     # =========================================================================
     # 9. Security: XSS Remediation (No innerHTML)

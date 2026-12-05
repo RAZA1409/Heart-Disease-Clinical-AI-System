@@ -1,0 +1,164 @@
+<aside id="appSidebar" class="sidebar" aria-label="Primary Clinical Navigation">
+    <div class="sidebar-header">
+        <a href="{{ url_for('dashboard') }}" class="sidebar-brand">
+            <span class="sidebar-logo" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 5v14"></path>
+                    <path d="M5 12h14"></path>
+                </svg>
+            </span>
+            <span class="sidebar-brand-text">
+                <div class="sidebar-brand-title">MedAI Clinical</div>
+                <div class="sidebar-brand-sub">Multi-Disease Decision Suite</div>
+            </span>
+        </a>
+        <button id="sidebarCloseBtn" type="button" class="sidebar-close-btn" aria-label="Close navigation menu">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-group">
+            <div class="nav-section-label">Overview</div>
+            <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                            <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                            <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                            <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Platform Dashboard</span>
+                </span>
+            </a>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-section-label">Risk Assessments</div>
+            <a href="{{ url_for('predict_page') }}" class="nav-item {% if request.endpoint in ['predict_page', 'predict'] %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Heart Risk Form</span>
+                </span>
+                <span class="nav-pill-tag">LR</span>
+            </a>
+            <a href="{{ url_for('diabetes_predict_page') }}" class="nav-item {% if request.endpoint in ['diabetes_predict_page', 'diabetes_predict'] %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Diabetes Form</span>
+                </span>
+            </a>
+            <a href="{{ url_for('breast_cancer_predict_page') }}" class="nav-item {% if request.endpoint in ['breast_cancer_predict_page', 'breast_cancer_predict'] %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Breast Cytology Form</span>
+                </span>
+            </a>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-section-label">Patient History</div>
+            <a href="{{ url_for('history') }}" class="nav-item {% if request.endpoint in ['history', 'patient_detail'] %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Heart History</span>
+                </span>
+            </a>
+            <a href="{{ url_for('diabetes_history') }}" class="nav-item {% if request.endpoint in ['diabetes_history', 'diabetes_patient_detail'] %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Diabetes History</span>
+                </span>
+            </a>
+            <a href="{{ url_for('breast_cancer_history') }}" class="nav-item {% if request.endpoint in ['breast_cancer_history', 'breast_cancer_patient_detail'] %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Breast Cytology History</span>
+                </span>
+            </a>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-section-label">Clinical Analytics</div>
+            <a href="{{ url_for('heart_analytics') }}" class="nav-item {% if request.endpoint == 'heart_analytics' %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10"></line>
+                            <line x1="12" y1="20" x2="12" y2="4"></line>
+                            <line x1="6" y1="20" x2="6" y2="14"></line>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Heart Analytics</span>
+                </span>
+            </a>
+            <a href="{{ url_for('diabetes_analytics') }}" class="nav-item {% if request.endpoint == 'diabetes_analytics' %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Diabetes Analytics</span>
+                </span>
+            </a>
+            <a href="{{ url_for('breast_cancer_analytics') }}" class="nav-item {% if request.endpoint == 'breast_cancer_analytics' %}is-active{% endif %}">
+                <span class="nav-item-main">
+                    <span class="nav-item-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                            <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                        </svg>
+                    </span>
+                    <span class="nav-item-text">Cytology Analytics</span>
+                </span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="clinician-card">
+            <span class="clinician-avatar" aria-hidden="true">{{ ((session.get('user') or 'DR')[:2]) | upper }}</span>
+            <div class="clinician-meta">
+                <div class="clinician-name">{{ session.get('user') or 'Doctor' }}</div>
+                <div class="clinician-role">Clinical Session Active</div>
+            </div>
+        </div>
+        <div class="sidebar-account-links">
+            <a href="{{ url_for('change_password') }}" class="btn btn-secondary btn-sm">Password</a>
+            <a href="{{ url_for('logout') }}" class="btn btn-danger-outline btn-sm">Logout</a>
+        </div>
+    </div>
+</aside>

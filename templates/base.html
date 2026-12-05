@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Multi-Disease Clinical AI System{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235B7FA6'/><path d='M12 6v12M6 12h12' stroke='white' stroke-width='2.5' stroke-linecap='round'/></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% block shell %}
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <div class="app-shell">
+        {% include 'partials/sidebar.html' %}
+
+        <div class="app-main">
+            {% include 'partials/topbar.html' %}
+
+            <main class="page-content">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="alert-stack" role="status" aria-live="polite">
+                            {% for category, message in messages %}
+                                {% set alert_cls = 'alert-info' %}
+                                {% if category == 'success' %}
+                                    {% set alert_cls = 'alert-success' %}
+                                {% elif category in ('error', 'danger') %}
+                                    {% set alert_cls = 'alert-error' %}
+                                {% elif category == 'warning' %}
+                                    {% set alert_cls = 'alert-warning' %}
+                                {% endif %}
+                                <div class="alert {{ alert_cls }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+    {% endblock %}
+
+    <script>
+        (function () {
+            var sidebar = document.getElementById("appSidebar");
+            var backdrop = document.getElementById("sidebarBackdrop");
+            var openBtn = document.getElementById("sidebarOpenBtn");
+            var closeBtn = document.getElementById("sidebarCloseBtn");
+
+            if (!sidebar || !backdrop) {
+                return;
+            }
+
+            function setSidebarOpen(isOpen) {
+                if (isOpen) {
+                    sidebar.classList.add("is-open");
+                    backdrop.classList.add("is-visible");
+                    backdrop.setAttribute("aria-hidden", "false");
+                    if (openBtn) {
+                        openBtn.setAttribute("aria-expanded", "true");
+                    }
+                } else {
+                    sidebar.classList.remove("is-open");
+                    backdrop.classList.remove("is-visible");
+                    backdrop.setAttribute("aria-hidden", "true");
+                    if (openBtn) {
+                        openBtn.setAttribute("aria-expanded", "false");
+                    }
+                }
+            }
+
+            if (openBtn) {
+                openBtn.addEventListener("click", function () {
+                    setSidebarOpen(!sidebar.classList.contains("is-open"));
+                });
+            }
+
+            if (closeBtn) {
+                closeBtn.addEventListener("click", function () {
+                    setSidebarOpen(false);
+                });
+            }
+
+            backdrop.addEventListener("click", function () {
+                setSidebarOpen(false);
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && sidebar.classList.contains("is-open")) {
+                    setSidebarOpen(false);
+                }
+            });
+        })();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

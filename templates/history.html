@@ -1,265 +1,206 @@
-<!DOCTYPE html>
-<html>
-<head>
-<title>Patient History</title>
+{% extends "base.html" %}
 
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+{% set topbar_title = "Heart Disease Patient History" %}
+{% set topbar_badge = "Cardiovascular Module" %}
 
-<style>
+{% block title %}Patient History Records | Multi-Disease Clinical AI{% endblock %}
 
-*{box-sizing:border-box}
-
-body{
-margin:0;
-font-family:'Poppins',sans-serif;
-background:linear-gradient(135deg,#0f172a,#1e293b,#020617);
-}
-
-/* MAIN CONTAINER */
-.container{
-width:90%;
-max-width:1200px;
-margin:50px auto;
-padding:35px;
-border-radius:22px;
-
-background:rgba(255,255,255,0.08);
-backdrop-filter:blur(18px);
-
-box-shadow:0 20px 60px rgba(0,0,0,0.4);
-border:1px solid rgba(255,255,255,0.15);
-}
-
-/* TITLE */
-h1{
-margin-bottom:25px;
-font-size:28px;
-font-weight:700;
-color:#38bdf8;
-}
-
-/* SEARCH + FILTER */
-.controls{
-display:flex;
-justify-content:space-between;
-flex-wrap:wrap;
-gap:15px;
-margin-bottom:30px;
-}
-
-.search{
-padding:12px 16px;
-border-radius:10px;
-border:none;
-outline:none;
-background:rgba(255,255,255,0.1);
-color:white;
-width:260px;
-}
-
-.select{
-padding:10px;
-border-radius:10px;
-background:rgba(255,255,255,0.1);
-color:white;
-border:none;
-}
-
-/* TABLE */
-.table{
-width:100%;
-border-collapse:separate;
-border-spacing:0 12px;
-}
-
-th{
-color:#cbd5f5;
-font-size:14px;
-text-align:left;
-padding:10px;
-}
-
-tr{
-background:rgba(255,255,255,0.06);
-backdrop-filter:blur(8px);
-transition:.3s;
-cursor:pointer;
-}
-
-tr:hover{
-transform:scale(1.01);
-background:rgba(255,255,255,0.12);
-box-shadow: 0 0 8px #38bdf8;
-}
-
-td{
-padding:16px 12px;
-color:white;
-}
-
-/* BADGES */
-.badge{
-padding:6px 12px;
-border-radius:20px;
-font-size:12px;
-font-weight:600;
-}
-
-.low{background:#16a34a}
-.moderate{background:#f97316}
-.high{background:#dc2626}
-
-/* BUTTON */
-.delete-btn{
-background:#ef4444;
-color:white;
-border:none;
-padding:8px 12px;
-border-radius:8px;
-cursor:pointer;
-transition:.3s;
-}
-
-.delete-btn:hover{
-transform:scale(1.1);
-box-shadow: 0 0 8px #f85838;
-}
-
-/* BACK BUTTON */
-.back{
-margin-top:25px;
-display:inline-block;
-padding:10px 18px;
-border-radius:10px;
-background:#1e293b;
-color:white;
-text-decoration:none;
-transition:.3s;
-}
-
-.back:hover{
-transform:translateY(-3px);
-box-shadow: 0 0 8px #38bdf8;
-}
-
-.select option {
-    background: #1e293b;
-    color: white;
-}
-
-.select:hover {
-    box-shadow: 0 0 8px #38bdf8;
-}
-</style>
-</head>
-
-<body>
-
-<div class="container">
-
-<h1>📁 Patient History Records</h1>
-
-<div class="controls">
-
-<input type="text" id="search" class="search" placeholder="Search by ID or Name">
-
-<select id="filter" class="select">
-<option value="">All Risk Levels</option>
-<option value="LOW">Low</option>
-<option value="MODERATE">Moderate</option>
-<option value="HIGH">High</option>
-</select>
-
-</div>
-
-<table class="table" id="table">
-
-<thead>
-<tr>
-<th>Patient ID</th>
-<th>Name</th>
-<th>Age</th>
-<th>Risk</th>
-<th>Time</th>
-<th>Action</th>
-</tr>
-</thead>
-
-<tbody>
-
+{% block content %}
+{% set ns = namespace(low=0, moderate=0, high=0) %}
 {% for p in patients %}
-<tr onclick="window.location='/patient/{{ p.patient_id }}'">
-
-<td>{{ p.patient_id }}</td>
-<td>{{ p.patient_name | format_patient_name }}</td>
-<td>{{ p.age }}</td>
-
-<td>
-<span class="badge 
-{% if p.risk_level == 'LOW' %}low
-{% elif p.risk_level == 'MODERATE' %}moderate
-{% else %}high{% endif %}">
-{{ p.risk_level }}
-</span>
-</td>
-
-<td>{{ p.timestamp }}</td>
-
-<td>
-<form method="POST" action="/delete/{{ p.patient_id }}" onsubmit="event.stopPropagation(); return confirm('Are you sure you want to permanently delete this patient record?');">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<button type="submit" class="delete-btn" onclick="event.stopPropagation();">
-Delete
-</button>
-</form>
-</td>
-
-</tr>
+    {% if p.risk_level == 'LOW' %}
+        {% set ns.low = ns.low + 1 %}
+    {% elif p.risk_level == 'MODERATE' %}
+        {% set ns.moderate = ns.moderate + 1 %}
+    {% else %}
+        {% set ns.high = ns.high + 1 %}
+    {% endif %}
 {% endfor %}
 
-{% if not patients %}
-<tr>
-<td colspan="6" style="text-align:center; padding:30px; opacity:0.8;">
-No patient records found. <a href="{{ url_for('predict_page') }}" style="color:#38bdf8; text-decoration:none; font-weight:600;">Start a New Assessment</a>
-</td>
-</tr>
-{% endif %}
-
-</tbody>
-
-</table>
-
-<div style="display:flex; gap:12px; margin-top:25px; flex-wrap:wrap;">
-    <a href="/dashboard" class="back" style="margin-top:0;">← Back to Dashboard</a>
-    <a href="{{ url_for('diabetes_history') }}" class="back" style="margin-top:0; background:linear-gradient(135deg,#0284c7,#0369a1);">🩸 View Diabetes History</a>
+<div class="page-header">
+    <div class="page-header-copy">
+        <span class="page-eyebrow">Cardiovascular Registry</span>
+        <h1 class="page-title">Patient History Records</h1>
+        <p class="page-subtitle">Review archived heart disease assessments, filter by clinical risk tier, or open any patient dossier.</p>
+    </div>
+    <div class="page-header-actions no-print">
+        <a href="{{ url_for('predict_page') }}" class="btn btn-primary">+ New Heart Assessment</a>
+        <a href="{{ url_for('heart_analytics') }}" class="btn btn-lavender">Heart Analytics</a>
+        <a href="/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+    </div>
 </div>
 
-</div>
+<section class="kpi-grid" aria-label="Patient Cohort Risk Summary">
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Total Assessments</span>
+            <span class="kpi-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                    <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+                </svg>
+            </span>
+        </div>
+        <div class="kpi-value">{{ patients | length }}</div>
+        <div class="kpi-subtext">Recorded cardiovascular cases</div>
+    </div>
 
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Low Risk</span>
+            <span class="badge badge-low">LOW</span>
+        </div>
+        <div class="kpi-value">{{ ns.low }}</div>
+        <div class="kpi-subtext">Routine monitoring tier</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">Moderate Risk</span>
+            <span class="badge badge-moderate">MODERATE</span>
+        </div>
+        <div class="kpi-value">{{ ns.moderate }}</div>
+        <div class="kpi-subtext">Preventive follow-up suggested</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-header">
+            <span class="kpi-label">High Risk</span>
+            <span class="badge badge-high">HIGH</span>
+        </div>
+        <div class="kpi-value">{{ ns.high }}</div>
+        <div class="kpi-subtext">Priority clinical attention</div>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h2 class="card-title">Assessment Ledger</h2>
+            <p class="card-subtitle">Select a patient row to view full parameter details, recommendations, and AI Clinical Assistant.</p>
+        </div>
+        <div class="toolbar-controls no-print">
+            <div class="search-input-wrap">
+                <span class="search-input-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </span>
+                <input type="text" id="search" class="form-control" placeholder="Search by ID or Name" aria-label="Search by Patient ID or Name">
+            </div>
+
+            <select id="filter" class="form-select" style="width: auto; min-width: 170px;" aria-label="Filter by risk level">
+                <option value="">All Risk Levels</option>
+                <option value="LOW">Low</option>
+                <option value="MODERATE">Moderate</option>
+                <option value="HIGH">High</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="clinical-table" id="table">
+            <thead>
+                <tr>
+                    <th>Patient ID</th>
+                    <th>Name</th>
+                    <th>Age</th>
+                    <th>Risk</th>
+                    <th>Time</th>
+                    <th class="no-print">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in patients %}
+                <tr class="is-clickable" data-patient-row="true" onclick="window.location='/patient/{{ p.patient_id }}'">
+                    <td class="cell-mono">{{ p.patient_id }}</td>
+                    <td class="cell-strong">{{ p.patient_name | format_patient_name }}</td>
+                    <td>{{ p.age }}</td>
+                    <td>
+                        <span class="badge {% if p.risk_level == 'LOW' %}badge-low{% elif p.risk_level == 'MODERATE' %}badge-moderate{% else %}badge-high{% endif %}">{{ p.risk_level }}</span>
+                    </td>
+                    <td class="cell-muted">{{ p.timestamp }}</td>
+                    <td class="no-print" onclick="event.stopPropagation();">
+                        <div class="table-actions">
+                            <a href="/patient/{{ p.patient_id }}" class="btn btn-secondary btn-sm">View</a>
+                            <form method="POST" action="/delete/{{ p.patient_id }}" style="margin:0;" onsubmit="event.stopPropagation(); return confirm('Are you sure you want to permanently delete this patient record?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger-outline btn-sm" onclick="event.stopPropagation();">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+
+                {% if not patients %}
+                <tr data-empty-row="true">
+                    <td colspan="6" class="table-empty">
+                        No patient records found. <a href="{{ url_for('predict_page') }}" class="link-primary">Start a New Assessment</a>
+                    </td>
+                </tr>
+                {% endif %}
+
+                <tr id="filterEmptyRow" data-empty-row="true" style="display: none;">
+                    <td colspan="6" class="table-empty">
+                        No patient records match your current search or risk filter.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="page-footer-bar no-print">
+    <a href="/dashboard" class="btn btn-secondary">&larr; Back to Dashboard</a>
+    <div class="module-links-row">
+        <a href="{{ url_for('diabetes_history') }}" class="btn btn-secondary">View Diabetes History</a>
+        <a href="{{ url_for('breast_cancer_history') }}" class="btn btn-secondary">View Breast Cytology History</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
 <script>
+(function () {
+    var searchInput = document.getElementById("search");
+    var riskFilter = document.getElementById("filter");
+    var filterEmptyRow = document.getElementById("filterEmptyRow");
 
-/* SEARCH */
-document.getElementById("search").addEventListener("keyup", function(){
-let value = this.value.toLowerCase();
-let rows = document.querySelectorAll("#table tbody tr");
+    function applyHistoryFilters() {
+        var query = searchInput ? searchInput.value.toLowerCase() : "";
+        var selectedRisk = riskFilter ? riskFilter.value : "";
+        var rows = document.querySelectorAll("#table tbody tr[data-patient-row]");
+        var visibleCount = 0;
 
-rows.forEach(row=>{
-row.style.display = row.innerText.toLowerCase().includes(value) ? "" : "none";
-});
-});
+        rows.forEach(function (row) {
+            var rowText = (row.textContent || "").toLowerCase();
+            var riskCell = row.children[3];
+            var riskText = riskCell ? (riskCell.textContent || "").trim() : "";
 
-/* FILTER */
-document.getElementById("filter").addEventListener("change", function(){
-let value = this.value;
-let rows = document.querySelectorAll("#table tbody tr");
+            var matchesQuery = rowText.indexOf(query) !== -1;
+            var matchesRisk = (selectedRisk === "" || riskText === selectedRisk);
+            var isVisible = matchesQuery && matchesRisk;
 
-rows.forEach(row=>{
-let risk = row.children[3].innerText.trim();
-row.style.display = (value === "" || risk === value) ? "" : "none";
-});
-});
+            row.style.display = isVisible ? "" : "none";
+            if (isVisible) {
+                visibleCount += 1;
+            }
+        });
 
+        if (filterEmptyRow && rows.length > 0) {
+            filterEmptyRow.style.display = visibleCount === 0 ? "" : "none";
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener("keyup", applyHistoryFilters);
+        searchInput.addEventListener("input", applyHistoryFilters);
+    }
+
+    if (riskFilter) {
+        riskFilter.addEventListener("change", applyHistoryFilters);
+    }
+})();
 </script>
-
-</body>
-</html>
+{% endblock %}
