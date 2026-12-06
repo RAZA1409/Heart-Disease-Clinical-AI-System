@@ -13,7 +13,7 @@
 {% block content %}
 <div class="print-only-header">
     <strong>MedAI Clinical — Breast Cytology Risk Assessment Report</strong><br>
-    <small>Patient ID: {{ patient.patient_id }} &bull; Assessed: {{ patient.timestamp[:16] }}</small>
+    <small>Patient ID: {{ patient.patient_id }} &bull; Assessed: {{ ((patient.timestamp or '') | string)[:16] }}</small>
 </div>
 
 <div class="page-header">
@@ -43,7 +43,7 @@
             <span class="meta-pill meta-pill-mono">ID: {{ patient.patient_id }}</span>
             <span class="meta-pill">Age: {{ patient.age }} yrs</span>
             <span class="diagnosis-pill {% if patient.result == 'Malignant' %}diag-malignant{% else %}diag-benign{% endif %}">{{ patient.result }}</span>
-            <span class="meta-pill">{{ patient.timestamp[:16] }}</span>
+            <span class="meta-pill">{{ ((patient.timestamp or '') | string)[:16] }}</span>
         </div>
         <h2 class="detail-patient-name">{{ patient.patient_name }}</h2>
         <div class="hero-stat-row">

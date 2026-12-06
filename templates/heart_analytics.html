@@ -252,7 +252,7 @@
                                 {% endif %}
                             </td>
                             <td>{{ p.result or 'Inconclusive' }}</td>
-                            <td class="cell-muted">{{ p.timestamp }}</td>
+                            <td class="cell-muted">{{ p.timestamp | format_timestamp }}</td>
                             <td class="no-print">
                                 <a href="{{ url_for('patient_detail', patient_id=p.patient_id) }}" class="btn btn-secondary btn-sm">View Detail &rarr;</a>
                             </td>

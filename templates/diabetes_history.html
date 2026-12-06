@@ -125,7 +125,7 @@
                     <td>
                         <span class="badge {% if p.risk_level == 'LOW' %}badge-low{% elif p.risk_level == 'MODERATE' %}badge-moderate{% else %}badge-high{% endif %}">{{ p.risk_level }}</span>
                     </td>
-                    <td class="cell-muted">{{ p.timestamp }}</td>
+                    <td class="cell-muted">{{ p.timestamp | format_timestamp }}</td>
                     <td class="no-print">
                         <div class="table-actions">
                             <a href="{{ url_for('diabetes_patient_detail', patient_id=p.patient_id) }}" class="btn btn-secondary btn-sm" aria-label="View diabetes patient {{ p.patient_id }}">View</a>

@@ -7,6 +7,7 @@ import pandas as pd
 import joblib
 import os
 import datetime
+import math
 import webbrowser
 import sqlite3
 import secrets
@@ -244,6 +245,61 @@ def format_patient_name(name):
 def _format_patient_name_filter(name):
     return format_patient_name(name)
 
+
+def format_db_timestamp(value, length=19, default=""):
+    """Normalize SQLite string and PostgreSQL datetime timestamps consistently."""
+    if value is None:
+        return default
+    if isinstance(value, datetime.datetime):
+        formatted = value.strftime("%Y-%m-%d %H:%M:%S")
+    elif isinstance(value, datetime.date):
+        formatted = value.strftime("%Y-%m-%d")
+    else:
+        formatted = str(value).strip()
+        if not formatted:
+            return default
+    return formatted[:length] if length is not None else formatted
+
+
+@app.template_filter("format_timestamp")
+def _format_timestamp_filter(value, length=19, default=""):
+    return format_db_timestamp(value, length=length, default=default)
+
+
+def _serialize_recent_rows(rows, limit=6):
+    serialized = []
+    for row in rows[:limit]:
+        item = dict(row)
+        item["timestamp"] = format_db_timestamp(item.get("timestamp"))
+        serialized.append(item)
+    return serialized
+
+
+def _safe_rollback(conn):
+    """Roll back a failed DB transaction without masking the primary exception."""
+    if conn is None:
+        return
+    try:
+        conn.rollback()
+    except Exception:
+        pass
+
+
+def _parse_whole_int(raw_value, field_label):
+    """Validate whole-integer clinical inputs before inference and DB persistence."""
+    if raw_value is None:
+        raise ValueError(f"{field_label} is required.")
+    text = str(raw_value).strip()
+    if not text:
+        raise ValueError(f"{field_label} is required.")
+    try:
+        numeric = float(text)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field_label} must be a whole integer.")
+    if not math.isfinite(numeric) or not numeric.is_integer():
+        raise ValueError(f"{field_label} must be a whole integer.")
+    return int(numeric)
+
 # ------------------------------------------------------------
 # Home
 # ------------------------------------------------------------
@@ -272,10 +328,12 @@ def login():
         remember = request.form.get("remember")
 
         conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT password FROM users WHERE username = ?", (username,))
-        result = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT password FROM users WHERE username = ?", (username,))
+            result = cursor.fetchone()
+        finally:
+            conn.close()
 
         if result and check_password_hash(result[0], password):
             session["user"] = username
@@ -336,32 +394,35 @@ def change_password():
         new_password = request.form["new_password"]
         conn = get_db_connection()
         # conn = sqlite3.connect("database.db")
-        cursor = conn.cursor()
+        try:
+            cursor = conn.cursor()
 
-        cursor.execute("SELECT password FROM users WHERE username = ?", (session["user"],))
-        result = cursor.fetchone()
+            cursor.execute("SELECT password FROM users WHERE username = ?", (session["user"],))
+            result = cursor.fetchone()
 
-        if result and check_password_hash(result[0], current_password):
+            if result and check_password_hash(result[0], current_password):
 
-            if len(new_password) < 8:
-                conn.close()
+                if len(new_password) < 8:
+                    return render_template("change_password.html",
+                                           error="Password must be at least 8 characters long")
+
+                hashed_password = generate_password_hash(new_password)
+
+                cursor.execute("UPDATE users SET password = ? WHERE username = ?",
+                               (hashed_password, session["user"]))
+
+                conn.commit()
+
                 return render_template("change_password.html",
-                                       error="Password must be at least 8 characters long")
-
-            hashed_password = generate_password_hash(new_password)
-
-            cursor.execute("UPDATE users SET password = ? WHERE username = ?",
-                           (hashed_password, session["user"]))
-
-            conn.commit()
-            conn.close()
+                                       success="Password updated successfully")
 
             return render_template("change_password.html",
-                                   success="Password updated successfully")
-
-        conn.close()
-        return render_template("change_password.html",
-                               error="Current password incorrect")
+                                   error="Current password incorrect")
+        except Exception:
+            _safe_rollback(conn)
+            raise
+        finally:
+            conn.close()
 
     return render_template("change_password.html")
 
@@ -392,23 +453,27 @@ def forgot_password():
                                    error="Passwords do not match")
 
         conn = get_db_connection()
-        cursor = conn.cursor()
+        try:
+            cursor = conn.cursor()
 
-        cursor.execute("SELECT * FROM users WHERE username = ?", (username,))
-        user = cursor.fetchone()
+            cursor.execute("SELECT * FROM users WHERE username = ?", (username,))
+            user = cursor.fetchone()
 
-        if not user:
+            if not user:
+                return render_template("forgot_password.html",
+                                       error="Username not found")
+
+            hashed_password = generate_password_hash(new_password)
+
+            cursor.execute("UPDATE users SET password = ? WHERE username = ?",
+                           (hashed_password, username))
+
+            conn.commit()
+        except Exception:
+            _safe_rollback(conn)
+            raise
+        finally:
             conn.close()
-            return render_template("forgot_password.html",
-                                   error="Username not found")
-
-        hashed_password = generate_password_hash(new_password)
-
-        cursor.execute("UPDATE users SET password = ? WHERE username = ?",
-                       (hashed_password, username))
-
-        conn.commit()
-        conn.close()
 
         flash("Password reset successfully. Please log in with your new password.", "success")
         return redirect(url_for("login"))
@@ -428,21 +493,33 @@ def dashboard():
         return redirect(url_for("login"))
 
     conn = get_db_connection()
+    order_asc_clause = (
+        "ORDER BY CASE WHEN timestamp IS NULL THEN 0 ELSE 1 END ASC, timestamp ASC, id ASC"
+    )
     try:
-        patients = conn.execute("SELECT * FROM patients").fetchall()
-    except Exception:
-        patients = []
+        try:
+            patients = conn.execute(f"SELECT * FROM patients {order_asc_clause}").fetchall()
+        except Exception:
+            _safe_rollback(conn)
+            patients = []
 
-    try:
-        diabetes_patients = conn.execute("SELECT * FROM diabetes_patients").fetchall()
-    except Exception:
-        diabetes_patients = []
+        try:
+            diabetes_patients = conn.execute(
+                f"SELECT * FROM diabetes_patients {order_asc_clause}"
+            ).fetchall()
+        except Exception:
+            _safe_rollback(conn)
+            diabetes_patients = []
 
-    try:
-        breast_cancer_patients = conn.execute("SELECT * FROM breast_cancer_patients").fetchall()
-    except Exception:
-        breast_cancer_patients = []
-    conn.close()
+        try:
+            breast_cancer_patients = conn.execute(
+                f"SELECT * FROM breast_cancer_patients {order_asc_clause}"
+            ).fetchall()
+        except Exception:
+            _safe_rollback(conn)
+            breast_cancer_patients = []
+    finally:
+        conn.close()
 
     # --------------------------------------------------------
     # 1. Multi-Disease Platform-Wide Patient Counts
@@ -532,52 +609,80 @@ def dashboard():
     # --------------------------------------------------------
     # 4. Multi-Disease Recent Assessments Stream (Up to 8 items)
     # --------------------------------------------------------
-    recent_assessments = []
+    def _row_id(row):
+        try:
+            return int(row["id"] or 0)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return 0
+
+    def _assessment_sort_key(row):
+        raw_ts = row["timestamp"]
+        if isinstance(raw_ts, datetime.datetime):
+            ts_present = 1
+            ts_val = raw_ts.strftime("%Y-%m-%d %H:%M:%S.%f")
+        elif isinstance(raw_ts, datetime.date):
+            ts_present = 1
+            ts_val = raw_ts.strftime("%Y-%m-%d")
+        else:
+            ts_val = str(raw_ts or "").strip()
+            ts_present = 1 if ts_val else 0
+        return (ts_present, ts_val, _row_id(row), str(row["patient_id"] or ""))
+
+    recent_assessment_pairs = []
 
     for p in patients:
-        recent_assessments.append({
-            "patient_id": p["patient_id"],
-            "patient_name": p["patient_name"],
-            "disease_type": "heart",
-            "disease_name": "Cardiovascular",
-            "disease_icon": "🫀",
-            "risk_level": str(p["risk_level"] or "UNKNOWN").upper(),
-            "probability": safe_float(p["probability"]),
-            "result": p["result"],
-            "timestamp": str(p["timestamp"] or ""),
-            "detail_url": url_for("patient_detail", patient_id=p["patient_id"])
-        })
+        recent_assessment_pairs.append((
+            _assessment_sort_key(p),
+            {
+                "patient_id": p["patient_id"],
+                "patient_name": p["patient_name"],
+                "disease_type": "heart",
+                "disease_name": "Cardiovascular",
+                "disease_icon": "🫀",
+                "risk_level": str(p["risk_level"] or "UNKNOWN").upper(),
+                "probability": safe_float(p["probability"]),
+                "result": p["result"],
+                "timestamp": format_db_timestamp(p["timestamp"]),
+                "detail_url": url_for("patient_detail", patient_id=p["patient_id"])
+            }
+        ))
 
     for p in diabetes_patients:
-        recent_assessments.append({
-            "patient_id": p["patient_id"],
-            "patient_name": p["patient_name"],
-            "disease_type": "diabetes",
-            "disease_name": "Diabetes Mellitus",
-            "disease_icon": "🩸",
-            "risk_level": str(p["risk_level"] or "UNKNOWN").upper(),
-            "probability": safe_float(p["probability"]),
-            "result": p["result"],
-            "timestamp": str(p["timestamp"] or ""),
-            "detail_url": url_for("diabetes_patient_detail", patient_id=p["patient_id"])
-        })
+        recent_assessment_pairs.append((
+            _assessment_sort_key(p),
+            {
+                "patient_id": p["patient_id"],
+                "patient_name": p["patient_name"],
+                "disease_type": "diabetes",
+                "disease_name": "Diabetes Mellitus",
+                "disease_icon": "🩸",
+                "risk_level": str(p["risk_level"] or "UNKNOWN").upper(),
+                "probability": safe_float(p["probability"]),
+                "result": p["result"],
+                "timestamp": format_db_timestamp(p["timestamp"]),
+                "detail_url": url_for("diabetes_patient_detail", patient_id=p["patient_id"])
+            }
+        ))
 
     for p in breast_cancer_patients:
-        recent_assessments.append({
-            "patient_id": p["patient_id"],
-            "patient_name": p["patient_name"],
-            "disease_type": "breast_cancer",
-            "disease_name": "Breast Cytology",
-            "disease_icon": "🎗️",
-            "risk_level": str(p["risk_level"] or "UNKNOWN").upper(),
-            "probability": safe_float(p["probability"]),
-            "result": p["result"],
-            "timestamp": str(p["timestamp"] or ""),
-            "detail_url": url_for("breast_cancer_patient_detail", patient_id=p["patient_id"])
-        })
+        recent_assessment_pairs.append((
+            _assessment_sort_key(p),
+            {
+                "patient_id": p["patient_id"],
+                "patient_name": p["patient_name"],
+                "disease_type": "breast_cancer",
+                "disease_name": "Breast Cytology",
+                "disease_icon": "🎗️",
+                "risk_level": str(p["risk_level"] or "UNKNOWN").upper(),
+                "probability": safe_float(p["probability"]),
+                "result": p["result"],
+                "timestamp": format_db_timestamp(p["timestamp"]),
+                "detail_url": url_for("breast_cancer_patient_detail", patient_id=p["patient_id"])
+            }
+        ))
 
-    recent_assessments.sort(key=lambda x: x["timestamp"], reverse=True)
-    recent_assessments = recent_assessments[:8]
+    recent_assessment_pairs.sort(key=lambda pair: pair[0], reverse=True)
+    recent_assessments = [item for _, item in recent_assessment_pairs[:8]]
 
     # --------------------------------------------------------
     # 5. Legacy Heart-Specific Variables (Preserved for dashboard.html)
@@ -602,10 +707,14 @@ def dashboard():
 
     high_patients = [p for p in patients if str(p["risk_level"] or "").upper() == "HIGH"]
     top_patient = high_patients[-1]["patient_name"] if high_patients else "None"
-    last_timestamp = patients[-1]["timestamp"] if patients else "N/A"
+    last_timestamp = (
+        format_db_timestamp(patients[-1]["timestamp"], default="N/A")
+        if patients
+        else "N/A"
+    )
 
     trend_data = patients[-10:]
-    trend_labels = [p["timestamp"] for p in trend_data]
+    trend_labels = [format_db_timestamp(p["timestamp"]) for p in trend_data]
     trend_values = [safe_float(p["probability"]) for p in trend_data]
 
     if high_percent >= 50:
@@ -722,10 +831,15 @@ def heart_analytics():
 
     conn = get_db_connection()
     try:
-        rows = conn.execute("SELECT * FROM patients ORDER BY timestamp DESC").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM patients "
+            "ORDER BY CASE WHEN timestamp IS NULL THEN 1 ELSE 0 END ASC, timestamp DESC, id DESC"
+        ).fetchall()
     except Exception:
+        _safe_rollback(conn)
         rows = []
-    conn.close()
+    finally:
+        conn.close()
 
     total_patients = len(rows)
     risk_counts = {"LOW": 0, "MODERATE": 0, "HIGH": 0}
@@ -752,7 +866,7 @@ def heart_analytics():
 
     avg_probability = round(sum(probabilities) / len(probabilities), 2) if probabilities else None
     avg_age = round(sum(ages) / len(ages), 1) if ages else None
-    recent_patients = [dict(r) for r in rows[:6]]
+    recent_patients = _serialize_recent_rows(rows, limit=6)
 
     # Heart Model Metadata
     try:
@@ -818,10 +932,15 @@ def diabetes_analytics():
 
     conn = get_db_connection()
     try:
-        rows = conn.execute("SELECT * FROM diabetes_patients ORDER BY timestamp DESC").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM diabetes_patients "
+            "ORDER BY CASE WHEN timestamp IS NULL THEN 1 ELSE 0 END ASC, timestamp DESC, id DESC"
+        ).fetchall()
     except Exception:
+        _safe_rollback(conn)
         rows = []
-    conn.close()
+    finally:
+        conn.close()
 
     total_patients = len(rows)
     risk_counts = {"LOW": 0, "MODERATE": 0, "HIGH": 0}
@@ -852,7 +971,7 @@ def diabetes_analytics():
     avg_probability = round(sum(probabilities) / len(probabilities), 2) if probabilities else None
     avg_glucose = round(sum(glucoses) / len(glucoses), 1) if glucoses else None
     avg_bmi = round(sum(bmis) / len(bmis), 1) if bmis else None
-    recent_patients = [dict(r) for r in rows[:6]]
+    recent_patients = _serialize_recent_rows(rows, limit=6)
 
     # Diabetes Model Metadata
     try:
@@ -905,10 +1024,15 @@ def breast_cancer_analytics():
 
     conn = get_db_connection()
     try:
-        rows = conn.execute("SELECT * FROM breast_cancer_patients ORDER BY timestamp DESC").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM breast_cancer_patients "
+            "ORDER BY CASE WHEN timestamp IS NULL THEN 1 ELSE 0 END ASC, timestamp DESC, id DESC"
+        ).fetchall()
     except Exception:
+        _safe_rollback(conn)
         rows = []
-    conn.close()
+    finally:
+        conn.close()
 
     total_patients = len(rows)
     risk_counts = {"LOW": 0, "MODERATE": 0, "HIGH": 0}
@@ -935,7 +1059,7 @@ def breast_cancer_analytics():
     }
 
     avg_probability = round(sum(probabilities) / len(probabilities), 2) if probabilities else None
-    recent_patients = [dict(r) for r in rows[:6]]
+    recent_patients = _serialize_recent_rows(rows, limit=6)
 
     # Breast Cancer Model Metadata
     try:
@@ -1010,12 +1134,12 @@ def predict():
         slope = FEATURE_MAP["slope"][request.form["slope"]]
         thal = FEATURE_MAP["thal"][request.form["thal"]]
 
-        age = float(request.form["age"])
-        trestbps = float(request.form["trestbps"])
-        chol = float(request.form["chol"])
-        thalach = float(request.form["thalach"])
+        age = _parse_whole_int(request.form["age"], "Age")
+        trestbps = _parse_whole_int(request.form["trestbps"], "Resting blood pressure")
+        chol = _parse_whole_int(request.form["chol"], "Serum cholesterol")
+        thalach = _parse_whole_int(request.form["thalach"], "Maximum heart rate")
         oldpeak = float(request.form["oldpeak"])
-        ca = float(request.form["ca"])
+        ca = _parse_whole_int(request.form["ca"], "Number of major vessels")
 
         # Physiological range validation matching frontend constraints and clinical bounds
         if age < 1 or age > 120:
@@ -1026,7 +1150,7 @@ def predict():
             raise ValueError("Serum cholesterol must be between 50 and 700 mg/dL.")
         if thalach < 40 or thalach > 250:
             raise ValueError("Maximum heart rate must be between 40 and 250 bpm.")
-        if oldpeak < 0.0 or oldpeak > 10.0:
+        if not math.isfinite(oldpeak) or oldpeak < 0.0 or oldpeak > 10.0:
             raise ValueError("ST depression must be between 0.0 and 10.0 mm.")
         if ca < 0 or ca > 3:
             raise ValueError("Number of major vessels must be between 0 and 3.")
@@ -1063,24 +1187,28 @@ def predict():
     patient_id = "PID" + datetime.datetime.now().strftime("%Y%m%d%H%M%S") + secrets.token_hex(4).upper()
 
     conn = get_db_connection()
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
+        cursor.execute('''
+        INSERT INTO patients (
+            patient_id, patient_name, age, sex, cp, trestbps, chol, fbs,
+            restecg, thalach, exang, oldpeak, slope, ca, thal,
+            result, probability, risk_level
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            patient_id, patient_name, age, sex, cp, trestbps, chol, fbs,
+            restecg, thalach, exang, oldpeak, slope, ca, thal,
+            "Present" if prediction == 1 else "Absent",
+            round(probability * 100, 2),
+            risk_level
+        ))
 
-    cursor.execute('''
-    INSERT INTO patients (
-        patient_id, patient_name, age, sex, cp, trestbps, chol, fbs,
-        restecg, thalach, exang, oldpeak, slope, ca, thal,
-        result, probability, risk_level
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (
-        patient_id, patient_name, age, sex, cp, trestbps, chol, fbs,
-        restecg, thalach, exang, oldpeak, slope, ca, thal,
-        "Present" if prediction == 1 else "Absent",
-        round(probability * 100, 2),
-        risk_level
-    ))
-
-    conn.commit()
-    conn.close()
+        conn.commit()
+    except Exception:
+        _safe_rollback(conn)
+        raise
+    finally:
+        conn.close()
 
 
     return render_template("result.html",
@@ -1102,10 +1230,13 @@ def history():
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patients = conn.execute(
-        "SELECT * FROM patients ORDER BY timestamp DESC"
-    ).fetchall()
-    conn.close()
+    try:
+        patients = conn.execute(
+            "SELECT * FROM patients "
+            "ORDER BY CASE WHEN timestamp IS NULL THEN 1 ELSE 0 END ASC, timestamp DESC, id DESC"
+        ).fetchall()
+    finally:
+        conn.close()
 
     return render_template("history.html", patients=patients)
 
@@ -1122,17 +1253,20 @@ def patient_detail(patient_id):
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patient_row = conn.execute(
-        "SELECT * FROM patients WHERE patient_id = ?",
-        (patient_id,)
-    ).fetchone()
-    conn.close()
+    try:
+        patient_row = conn.execute(
+            "SELECT * FROM patients WHERE patient_id = ?",
+            (patient_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
     if not patient_row:
         return redirect(url_for("history"))
 
     patient = dict(patient_row)
     patient["patient_name"] = format_patient_name(patient.get("patient_name"))
+    patient["timestamp"] = format_db_timestamp(patient.get("timestamp"))
 
     # ----------------------------
     # Utility functions
@@ -1328,14 +1462,14 @@ def download_report(patient_id):
     if "user" not in session:
         return redirect(url_for("login"))
 
-    from database import get_db_connection
-
     conn = get_db_connection()
-    patient_row = conn.execute(
-        "SELECT * FROM patients WHERE patient_id = ?",
-        (patient_id,)
-    ).fetchone()
-    conn.close()
+    try:
+        patient_row = conn.execute(
+            "SELECT * FROM patients WHERE patient_id = ?",
+            (patient_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
     if not patient_row:
         return redirect(url_for("history"))
@@ -1398,7 +1532,7 @@ def download_report(patient_id):
         ["AI Decision Support", "Heart Disease Prediction", str(patient.get("result", ""))],
         ["", "Risk Probability", str(patient.get("probability", "")) + "%"],
         ["", "Statistical Risk Tier", str(patient.get("risk_level", "")) + " (Non-Diagnostic)"],
-        ["", "Assessment Date & Time", str(patient.get("timestamp", ""))[:19]],
+        ["", "Assessment Date & Time", format_db_timestamp(patient.get("timestamp"))],
     ]
 
     table = Table(data, colWidths=[130, 180, 160])
@@ -1431,9 +1565,14 @@ def delete(patient_id):
     if "user" not in session:
         return redirect(url_for("login"))
     conn = get_db_connection()
-    conn.execute("DELETE FROM patients WHERE patient_id = ?", (patient_id,))
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute("DELETE FROM patients WHERE patient_id = ?", (patient_id,))
+        conn.commit()
+    except Exception:
+        _safe_rollback(conn)
+        raise
+    finally:
+        conn.close()
     return redirect(url_for("history"))
 
 
@@ -1531,8 +1670,8 @@ def diabetes_predict():
 
     try:
         patient_name = request.form.get("patient_name", "").strip().title() or "Name not available"
-        age = int(float(request.form["age"]))
-        pregnancies = int(float(request.form.get("pregnancies", 0)))
+        age = _parse_whole_int(request.form["age"], "Age")
+        pregnancies = _parse_whole_int(request.form.get("pregnancies", 0), "Pregnancies")
         glucose = float(request.form["glucose"])
         blood_pressure = float(request.form["blood_pressure"])
         skin_thickness = float(request.form.get("skin_thickness", 0))
@@ -1544,13 +1683,15 @@ def diabetes_predict():
             raise ValueError("Age must be between 1 and 120 years.")
         if pregnancies < 0 or pregnancies > 25:
             raise ValueError("Pregnancies must be between 0 and 25.")
-        if glucose < 0 or glucose > 500:
+        if not math.isfinite(glucose) or glucose < 0 or glucose > 500:
             raise ValueError("Glucose must be between 0 and 500 mg/dL.")
-        if blood_pressure < 0 or blood_pressure > 300:
+        if not math.isfinite(blood_pressure) or blood_pressure < 0 or blood_pressure > 300:
             raise ValueError("Blood pressure must be between 0 and 300 mmHg.")
-        if bmi < 5 or bmi > 100:
+        if not math.isfinite(skin_thickness) or not math.isfinite(insulin):
+            raise ValueError("Skin thickness and insulin must be valid numeric values.")
+        if not math.isfinite(bmi) or bmi < 5 or bmi > 100:
             raise ValueError("BMI must be between 5 and 100.")
-        if dpf < 0.0 or dpf > 5.0:
+        if not math.isfinite(dpf) or dpf < 0.0 or dpf > 5.0:
             raise ValueError("DPF must be between 0.0 and 5.0.")
 
     except (KeyError, ValueError, TypeError) as e:
@@ -1577,18 +1718,23 @@ def diabetes_predict():
     patient_id = "DPID" + datetime.datetime.now().strftime("%Y%m%d%H%M%S") + secrets.token_hex(4).upper()
 
     conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute('''
-    INSERT INTO diabetes_patients (
-        patient_id, patient_name, age, pregnancies, glucose, blood_pressure,
-        skin_thickness, insulin, bmi, dpf, result, probability, risk_level
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (
-        patient_id, patient_name, age, pregnancies, glucose, blood_pressure,
-        skin_thickness, insulin, bmi, dpf, prediction, prob_percentage, risk_level
-    ))
-    conn.commit()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        cursor.execute('''
+        INSERT INTO diabetes_patients (
+            patient_id, patient_name, age, pregnancies, glucose, blood_pressure,
+            skin_thickness, insulin, bmi, dpf, result, probability, risk_level
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            patient_id, patient_name, age, pregnancies, glucose, blood_pressure,
+            skin_thickness, insulin, bmi, dpf, prediction, prob_percentage, risk_level
+        ))
+        conn.commit()
+    except Exception:
+        _safe_rollback(conn)
+        raise
+    finally:
+        conn.close()
 
     return render_template(
         "diabetes_result.html",
@@ -1606,10 +1752,13 @@ def diabetes_history():
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patients = conn.execute(
-        "SELECT * FROM diabetes_patients ORDER BY timestamp DESC"
-    ).fetchall()
-    conn.close()
+    try:
+        patients = conn.execute(
+            "SELECT * FROM diabetes_patients "
+            "ORDER BY CASE WHEN timestamp IS NULL THEN 1 ELSE 0 END ASC, timestamp DESC, id DESC"
+        ).fetchall()
+    finally:
+        conn.close()
 
     return render_template("diabetes_history.html", patients=patients)
 
@@ -1620,17 +1769,20 @@ def diabetes_patient_detail(patient_id):
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patient_row = conn.execute(
-        "SELECT * FROM diabetes_patients WHERE patient_id = ?",
-        (patient_id,)
-    ).fetchone()
-    conn.close()
+    try:
+        patient_row = conn.execute(
+            "SELECT * FROM diabetes_patients WHERE patient_id = ?",
+            (patient_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
     if not patient_row:
         return redirect(url_for("diabetes_history"))
 
     patient = dict(patient_row)
     patient["patient_name"] = format_patient_name(patient.get("patient_name"))
+    patient["timestamp"] = format_db_timestamp(patient.get("timestamp"))
 
     glucose = safe_float(patient.get("glucose"))
     bmi = safe_float(patient.get("bmi"))
@@ -1737,9 +1889,14 @@ def diabetes_delete(patient_id):
     if "user" not in session:
         return redirect(url_for("login"))
     conn = get_db_connection()
-    conn.execute("DELETE FROM diabetes_patients WHERE patient_id = ?", (patient_id,))
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute("DELETE FROM diabetes_patients WHERE patient_id = ?", (patient_id,))
+        conn.commit()
+    except Exception:
+        _safe_rollback(conn)
+        raise
+    finally:
+        conn.close()
     return redirect(url_for("diabetes_history"))
 
 
@@ -1749,11 +1906,13 @@ def diabetes_download_report(patient_id):
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patient_row = conn.execute(
-        "SELECT * FROM diabetes_patients WHERE patient_id = ?",
-        (patient_id,)
-    ).fetchone()
-    conn.close()
+    try:
+        patient_row = conn.execute(
+            "SELECT * FROM diabetes_patients WHERE patient_id = ?",
+            (patient_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
     if not patient_row:
         return redirect(url_for("diabetes_history"))
@@ -1803,7 +1962,7 @@ def diabetes_download_report(patient_id):
         ["AI Decision Support", "Diabetes Model Prediction", "Risk Indicated" if str(patient.get("result", "")) == "Present" else "Low Risk / Absent"],
         ["", "Estimated Risk Probability", str(patient.get("probability", "")) + "%"],
         ["", "Statistical Risk Tier", str(patient.get("risk_level", "")) + " (Non-Diagnostic)"],
-        ["", "Assessment Date & Time", str(patient.get("timestamp", ""))[:19]],
+        ["", "Assessment Date & Time", format_db_timestamp(patient.get("timestamp"))],
     ]
 
     table = Table(data, colWidths=[130, 180, 160])
@@ -1927,7 +2086,7 @@ def breast_cancer_predict():
 
     try:
         patient_name = request.form.get("patient_name", "").strip().title() or "Unknown"
-        age = int(float(request.form["age"]))
+        age = _parse_whole_int(request.form["age"], "Age")
         if age < 1 or age > 120:
             raise ValueError("Age must be between 1 and 120 years.")
 
@@ -1937,6 +2096,8 @@ def breast_cancer_predict():
             if val_str is None or val_str.strip() == "":
                 raise ValueError(f"Missing required cytology feature: {col}")
             val = float(val_str)
+            if not math.isfinite(val):
+                raise ValueError(f"Cytology feature '{col}' must be a finite number.")
             if val < 0.0:
                 raise ValueError(f"Cytology feature '{col}' cannot be negative.")
             feature_values[col] = val
@@ -1956,16 +2117,21 @@ def breast_cancer_predict():
     patient_id = "BCP" + datetime.datetime.now().strftime("%Y%m%d%H%M%S") + secrets.token_hex(4).upper()
 
     conn = get_db_connection()
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    col_names = ["patient_id", "patient_name", "age"] + breast_cancer_feature_columns + ["result", "probability", "risk_level"]
-    placeholders = ", ".join(["?"] * len(col_names))
-    sql_cols = ", ".join(col_names)
-    val_list = [patient_id, patient_name, age] + [feature_values[c] for c in breast_cancer_feature_columns] + [prediction, prob_percentage, risk_level]
+        col_names = ["patient_id", "patient_name", "age"] + breast_cancer_feature_columns + ["result", "probability", "risk_level"]
+        placeholders = ", ".join(["?"] * len(col_names))
+        sql_cols = ", ".join(col_names)
+        val_list = [patient_id, patient_name, age] + [feature_values[c] for c in breast_cancer_feature_columns] + [prediction, prob_percentage, risk_level]
 
-    cursor.execute(f"INSERT INTO breast_cancer_patients ({sql_cols}) VALUES ({placeholders})", val_list)
-    conn.commit()
-    conn.close()
+        cursor.execute(f"INSERT INTO breast_cancer_patients ({sql_cols}) VALUES ({placeholders})", val_list)
+        conn.commit()
+    except Exception:
+        _safe_rollback(conn)
+        raise
+    finally:
+        conn.close()
 
     return render_template(
         "breast_cancer_result.html",
@@ -1983,10 +2149,13 @@ def breast_cancer_history():
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patients = conn.execute(
-        "SELECT * FROM breast_cancer_patients ORDER BY timestamp DESC"
-    ).fetchall()
-    conn.close()
+    try:
+        patients = conn.execute(
+            "SELECT * FROM breast_cancer_patients "
+            "ORDER BY CASE WHEN timestamp IS NULL THEN 1 ELSE 0 END ASC, timestamp DESC, id DESC"
+        ).fetchall()
+    finally:
+        conn.close()
 
     return render_template("breast_cancer_history.html", patients=patients)
 
@@ -1997,16 +2166,19 @@ def breast_cancer_patient_detail(patient_id):
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patient_row = conn.execute(
-        "SELECT * FROM breast_cancer_patients WHERE patient_id = ?",
-        (patient_id,)
-    ).fetchone()
-    conn.close()
+    try:
+        patient_row = conn.execute(
+            "SELECT * FROM breast_cancer_patients WHERE patient_id = ?",
+            (patient_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
     if not patient_row:
         return redirect(url_for("breast_cancer_history"))
 
     patient = dict(patient_row)
+    patient["timestamp"] = format_db_timestamp(patient.get("timestamp"))
 
     mean_radius = safe_float(patient.get("mean_radius"))
     mean_texture = safe_float(patient.get("mean_texture"))
@@ -2130,9 +2302,14 @@ def breast_cancer_delete(patient_id):
     if "user" not in session:
         return redirect(url_for("login"))
     conn = get_db_connection()
-    conn.execute("DELETE FROM breast_cancer_patients WHERE patient_id = ?", (patient_id,))
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute("DELETE FROM breast_cancer_patients WHERE patient_id = ?", (patient_id,))
+        conn.commit()
+    except Exception:
+        _safe_rollback(conn)
+        raise
+    finally:
+        conn.close()
     return redirect(url_for("breast_cancer_history"))
 
 
@@ -2142,11 +2319,13 @@ def breast_cancer_download_report(patient_id):
         return redirect(url_for("login"))
 
     conn = get_db_connection()
-    patient_row = conn.execute(
-        "SELECT * FROM breast_cancer_patients WHERE patient_id = ?",
-        (patient_id,)
-    ).fetchone()
-    conn.close()
+    try:
+        patient_row = conn.execute(
+            "SELECT * FROM breast_cancer_patients WHERE patient_id = ?",
+            (patient_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
     if not patient_row:
         return redirect(url_for("breast_cancer_history"))
@@ -2201,7 +2380,7 @@ def breast_cancer_download_report(patient_id):
         ["AI Decision Support", "Cytological Classification", "Malignancy Indicated" if str(patient.get("result", "")) == "Malignant" else "Benign Cytology Indicated"],
         ["", "Estimated Malignancy Probability", f"{patient.get('probability', '')}%"],
         ["", "Statistical Risk Tier", f"{patient.get('risk_level', '')} (Non-Diagnostic)"],
-        ["", "Assessment Date & Time", str(patient.get("timestamp", ""))[:19]],
+        ["", "Assessment Date & Time", format_db_timestamp(patient.get("timestamp"))],
     ]
 
     table = Table(data, colWidths=[130, 180, 160])
@@ -2277,6 +2456,8 @@ def ai_assistant():
 
         if not patient or not resolved_disease:
             return {"error": "Patient not found"}, 404
+
+        patient["timestamp"] = format_db_timestamp(patient.get("timestamp"))
 
         # ----------------------------------------------------
         # Build disease-specific clinical context (De-identified)
