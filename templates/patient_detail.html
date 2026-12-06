@@ -13,7 +13,7 @@
 {% block content %}
 <div class="print-only-header">
     <strong>MedAI Clinical — Heart Disease Risk Assessment Report</strong><br>
-    <small>Patient ID: {{ patient['patient_id'] }} &bull; Assessed: {{ patient['timestamp'] }}</small>
+    <small>Patient ID: {{ patient['patient_id'] }} &bull; Assessed: {{ patient['timestamp'] | format_timestamp }}</small>
 </div>
 
 <div class="page-header">
@@ -43,7 +43,7 @@
             <span class="meta-pill meta-pill-mono">ID: {{ patient['patient_id'] }}</span>
             <span class="meta-pill">Age: {{ patient.get('age', 'N/A') }} yrs</span>
             <span class="meta-pill">{{ 'Male' if patient.get('sex') == 1 else 'Female' }}</span>
-            <span class="meta-pill">{{ patient['timestamp'] }}</span>
+            <span class="meta-pill">{{ patient['timestamp'] | format_timestamp }}</span>
         </div>
         <h2 class="detail-patient-name">{{ patient['patient_name'] | format_patient_name }}</h2>
         <div class="hero-stat-row">
@@ -241,7 +241,7 @@
                 </div>
                 <div class="intel-cell">
                     <div class="intel-label">Timestamp</div>
-                    <div class="intel-val">{{ patient['timestamp'] }}</div>
+                    <div class="intel-val">{{ patient['timestamp'] | format_timestamp }}</div>
                 </div>
             </div>
         </section>
