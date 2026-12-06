@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Platform Dashboard" %}
 {% set topbar_badge = "Enterprise Overview" %}
@@ -40,7 +41,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Total Platform Patients</span>
-            <span class="kpi-icon" aria-hidden="true">&#x1F3E5;</span>
+            <span class="kpi-icon" aria-hidden="true">{{ svg_icon('hospital', 16) }}</span>
         </div>
         <div class="kpi-value">{{ total_platform_patients }}</div>
         <div class="kpi-subtext">Across 3 disease modules</div>
@@ -50,7 +51,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Heart Disease</span>
-            <span class="kpi-icon" aria-hidden="true">&#x1FAC0;</span>
+            <span class="kpi-icon" aria-hidden="true">{{ svg_icon('heart', 16) }}</span>
         </div>
         <div class="kpi-value kpi-value-primary">{{ platform_counts.heart }}</div>
         <div class="kpi-subtext">{{ platform_percentages.heart }}% of total assessments</div>
@@ -60,7 +61,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Diabetes Mellitus</span>
-            <span class="kpi-icon" aria-hidden="true">&#x1FA78;</span>
+            <span class="kpi-icon kpi-icon-diabetes" aria-hidden="true">{{ svg_icon('droplet', 16) }}</span>
         </div>
         <div class="kpi-value kpi-value-primary">{{ platform_counts.diabetes }}</div>
         <div class="kpi-subtext">{{ platform_percentages.diabetes }}% of total assessments</div>
@@ -70,7 +71,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Breast Cancer</span>
-            <span class="kpi-icon kpi-icon-lavender" aria-hidden="true">&#x1F397;&#xFE0F;</span>
+            <span class="kpi-icon kpi-icon-lavender" aria-hidden="true">{{ svg_icon('cytology', 16) }}</span>
         </div>
         <div class="kpi-value kpi-value-lavender">{{ platform_counts.breast_cancer }}</div>
         <div class="kpi-subtext">{{ platform_percentages.breast_cancer }}% of total assessments</div>
@@ -104,7 +105,7 @@
     <article class="disease-card disease-card-heart">
         <div>
             <div class="card-top">
-                <div class="disease-avatar avatar-heart" aria-hidden="true">&#x1FAC0;</div>
+                <div class="disease-avatar avatar-heart" aria-hidden="true">{{ svg_icon('heart', 20) }}</div>
                 <div class="card-info">
                     <h3>Cardiovascular Disease Module</h3>
                     <span class="card-model-badge">Engine: Logistic Regression ({{ model_accuracy }}%)</span>
@@ -155,7 +156,7 @@
     <article class="disease-card disease-card-diabetes">
         <div>
             <div class="card-top">
-                <div class="disease-avatar avatar-diabetes" aria-hidden="true">&#x1FA78;</div>
+                <div class="disease-avatar avatar-diabetes" aria-hidden="true">{{ svg_icon('droplet', 20) }}</div>
                 <div class="card-info">
                     <h3>Diabetes Mellitus Module</h3>
                     <span class="card-model-badge">Engine: Random Forest Classifier (75.32%)</span>
@@ -206,7 +207,7 @@
     <article class="disease-card disease-card-cancer">
         <div>
             <div class="card-top">
-                <div class="disease-avatar avatar-cancer" aria-hidden="true">&#x1F397;&#xFE0F;</div>
+                <div class="disease-avatar avatar-cancer" aria-hidden="true">{{ svg_icon('cytology', 20) }}</div>
                 <div class="card-info">
                     <h3>Breast Cancer Cytology Module</h3>
                     <span class="card-model-badge">Engine: Support Vector Machine (RBF) ({{ breast_cancer_accuracy }}%)</span>
@@ -338,7 +339,14 @@
                             </td>
                             <td>
                                 <span class="disease-tag disease-tag-{{ assessment.disease_type }}">
-                                    {{ assessment.disease_icon }} {{ assessment.disease_name }}
+                                    {% if assessment.disease_type == 'diabetes' %}
+                                        {{ svg_icon('droplet', 13) }}
+                                    {% elif assessment.disease_type == 'breast_cancer' %}
+                                        {{ svg_icon('cytology', 13) }}
+                                    {% else %}
+                                        {{ svg_icon('heart', 13) }}
+                                    {% endif %}
+                                    {{ assessment.disease_name }}
                                 </span>
                             </td>
                             <td>

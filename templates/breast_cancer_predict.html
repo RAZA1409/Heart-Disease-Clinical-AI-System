@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Breast Cytology Assessment" %}
 {% set topbar_badge = "WDBC Oncology Module" %}
@@ -28,7 +29,7 @@
 
 <!-- CLINICAL PROTOCOL BANNER -->
 <div class="protocol-banner">
-    <span class="protocol-banner-icon" aria-hidden="true">&#x2695;&#xFE0F;</span>
+    <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('shield-check', 18) }}</span>
     <div class="protocol-banner-text">
         <strong>Clinical Decision Support Protocol &mdash; Wisconsin Diagnostic Breast Cancer (WDBC) Schema:</strong>
         Enter digitized cell nuclear characteristics computed from Fine Needle Aspirate (FNA) biopsy imaging. Evaluated via a balanced Support Vector Machine with standard scaling. This computational tool provides statistical malignancy risk estimation for educational screening and decision support; it is <strong>not</strong> an official histopathological diagnosis and does not replace biopsy confirmation by a licensed pathologist.

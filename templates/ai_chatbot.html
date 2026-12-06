@@ -157,7 +157,8 @@
     role="dialog"
     aria-modal="false"
     aria-labelledby="aiChatTitleHeading"
-    aria-hidden="true">
+    aria-hidden="true"
+    inert>
     <div class="ai-sheet-handle" aria-hidden="true"></div>
 
     <!-- Header -->
@@ -322,7 +323,10 @@
         if (!chatBox) return;
         isOpen = true;
         isMinimized = false;
-        chatBox.style.display = "flex";
+        chatBox.style.display = "";
+        chatBox.inert = false;
+        chatBox.removeAttribute("inert");
+        chatBox.classList.remove("is-minimizing");
         chatBox.classList.add("is-open");
         chatBox.setAttribute("aria-hidden", "false");
 
@@ -335,7 +339,7 @@
         syncViewportHeight();
 
         window.setTimeout(function () {
-            if (inputEl) inputEl.focus();
+            if (isOpen && inputEl) inputEl.focus();
         }, 60);
     }
 
@@ -343,7 +347,10 @@
         if (!chatBox) return;
         isOpen = false;
         isMinimized = Boolean(minimized);
-        chatBox.style.display = "none";
+        chatBox.style.display = "";
+        chatBox.inert = true;
+        chatBox.setAttribute("inert", "");
+        chatBox.classList.toggle("is-minimizing", isMinimized);
         chatBox.classList.remove("is-open");
         chatBox.setAttribute("aria-hidden", "true");
         chatBox.style.maxHeight = "";
@@ -618,7 +625,9 @@
     window.addEventListener("resize", function () {
         setLauncherState(isOpen, isMinimized);
         if (backdrop) {
-            backdrop.classList.toggle("is-visible", isOpen && isMobileViewport());
+            const showMobileBackdrop = isOpen && isMobileViewport();
+            backdrop.classList.toggle("is-visible", showMobileBackdrop);
+            backdrop.setAttribute("aria-hidden", showMobileBackdrop ? "false" : "true");
         }
         syncViewportHeight();
     });

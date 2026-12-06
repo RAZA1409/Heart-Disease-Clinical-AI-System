@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Diabetes Risk Assessment" %}
 {% set topbar_badge = "Metabolic Module" %}
@@ -26,7 +27,7 @@
 
 <!-- CLINICAL PROTOCOL BANNER -->
 <div class="protocol-banner">
-    <span class="protocol-banner-icon" aria-hidden="true">&#x2139;&#xFE0F;</span>
+    <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('info', 18) }}</span>
     <div class="protocol-banner-text">
         <strong>Clinical Decision Support Protocol &mdash; Pima Indians Diabetes Schema:</strong> Enter verified patient metabolic biomarkers and clinical measurements to evaluate diabetes mellitus risk. Evaluated through a balanced Random Forest ensemble classifier with standard median imputation. This academic decision-support project is intended for educational and risk-stratification research and is not a substitute for formal medical evaluation.
     </div>

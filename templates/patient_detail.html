@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Heart Patient Clinical Analytics" %}
 {% set topbar_badge = "Cardiovascular Module" %}
@@ -30,7 +31,7 @@
 </div>
 
 <div class="disclaimer-banner no-print">
-    <span class="protocol-banner-icon" aria-hidden="true">&#9432;</span>
+    <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('info', 18) }}</span>
     <div>
         <strong>Clinical Decision Support:</strong> These cardiovascular probabilities, biomarker flags, and automated suggestions assist qualified clinicians and do not replace formal cardiology evaluation.
     </div>
@@ -144,36 +145,42 @@
             {% endif %}
         </section>
 
-        <section class="panel-box">
-            <div class="panel-header">
-                <h4>Clinical Parameter Overview (13 Features)</h4>
+        <details class="panel-box clinical-disclosure" open>
+            <summary class="clinical-disclosure-summary">
+                <span class="disclosure-title">Clinical Parameter Overview (13 Features)</span>
+                <span class="disclosure-meta">
+                    <span class="disclosure-hint">13 parameters</span>
+                    <span class="disclosure-chevron" aria-hidden="true">{{ svg_icon('chevron-down', 15) }}</span>
+                </span>
+            </summary>
+            <div class="clinical-disclosure-body">
+                <div class="table-container">
+                    <table class="clinical-table">
+                        <thead>
+                            <tr>
+                                <th>Clinical Feature</th>
+                                <th>Recorded Value</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Age</td><td class="cell-strong">{{ patient.get('age', 'N/A') }} yrs</td></tr>
+                            <tr><td>Biological Sex</td><td class="cell-strong">{{ 'Male' if patient.get('sex') == 1 else 'Female' }}</td></tr>
+                            <tr><td>Chest Pain Type</td><td class="cell-strong">{{ patient.get('cp_text', patient.get('cp', 'N/A')) }}</td></tr>
+                            <tr><td>Resting Blood Pressure</td><td class="cell-strong">{{ patient.get('trestbps', 'N/A') }} mmHg</td></tr>
+                            <tr><td>Serum Cholesterol</td><td class="cell-strong">{{ patient.get('chol', 'N/A') }} mg/dL</td></tr>
+                            <tr><td>Fasting Blood Sugar</td><td class="cell-strong">{% if patient.get('fbs') == 1 %}&gt; 120 mg/dL{% else %}Normal (&le; 120 mg/dL){% endif %}</td></tr>
+                            <tr><td>Resting ECG</td><td class="cell-strong">Type {{ patient.get('restecg', 'N/A') }}</td></tr>
+                            <tr><td>Max Heart Rate</td><td class="cell-strong">{{ patient.get('thalach', 'N/A') }} bpm</td></tr>
+                            <tr><td>Exercise Induced Angina</td><td class="cell-strong">{{ 'Yes' if patient.get('exang') == 1 else 'No' }}</td></tr>
+                            <tr><td>ST Depression (Oldpeak)</td><td class="cell-strong">{{ patient.get('oldpeak', 'N/A') }}</td></tr>
+                            <tr><td>ST Segment Slope</td><td class="cell-strong">Slope {{ patient.get('slope', 'N/A') }}</td></tr>
+                            <tr><td>Major Vessels (Fluoroscopy)</td><td class="cell-strong">{{ patient.get('ca', 'N/A') }}</td></tr>
+                            <tr><td>Thalassemia</td><td class="cell-strong">Type {{ patient.get('thal', 'N/A') }}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
-            <div class="table-container">
-                <table class="clinical-table">
-                    <thead>
-                        <tr>
-                            <th>Clinical Feature</th>
-                            <th>Recorded Value</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr><td>Age</td><td class="cell-strong">{{ patient.get('age', 'N/A') }} yrs</td></tr>
-                        <tr><td>Biological Sex</td><td class="cell-strong">{{ 'Male' if patient.get('sex') == 1 else 'Female' }}</td></tr>
-                        <tr><td>Chest Pain Type</td><td class="cell-strong">{{ patient.get('cp_text', patient.get('cp', 'N/A')) }}</td></tr>
-                        <tr><td>Resting Blood Pressure</td><td class="cell-strong">{{ patient.get('trestbps', 'N/A') }} mmHg</td></tr>
-                        <tr><td>Serum Cholesterol</td><td class="cell-strong">{{ patient.get('chol', 'N/A') }} mg/dL</td></tr>
-                        <tr><td>Fasting Blood Sugar</td><td class="cell-strong">{% if patient.get('fbs') == 1 %}&gt; 120 mg/dL{% else %}Normal (&le; 120 mg/dL){% endif %}</td></tr>
-                        <tr><td>Resting ECG</td><td class="cell-strong">Type {{ patient.get('restecg', 'N/A') }}</td></tr>
-                        <tr><td>Max Heart Rate</td><td class="cell-strong">{{ patient.get('thalach', 'N/A') }} bpm</td></tr>
-                        <tr><td>Exercise Induced Angina</td><td class="cell-strong">{{ 'Yes' if patient.get('exang') == 1 else 'No' }}</td></tr>
-                        <tr><td>ST Depression (Oldpeak)</td><td class="cell-strong">{{ patient.get('oldpeak', 'N/A') }}</td></tr>
-                        <tr><td>ST Segment Slope</td><td class="cell-strong">Slope {{ patient.get('slope', 'N/A') }}</td></tr>
-                        <tr><td>Major Vessels (Fluoroscopy)</td><td class="cell-strong">{{ patient.get('ca', 'N/A') }}</td></tr>
-                        <tr><td>Thalassemia</td><td class="cell-strong">Type {{ patient.get('thal', 'N/A') }}</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
+        </details>
     </div>
 
     <div class="detail-col">

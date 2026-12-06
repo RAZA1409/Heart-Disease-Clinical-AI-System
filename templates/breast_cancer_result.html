@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Breast Cytology Result" %}
 {% set topbar_badge = "WDBC Oncology Module" %}
@@ -15,7 +16,7 @@
     <div class="page-header">
         <div class="page-header-copy">
             <span class="page-eyebrow">Decision Support Output</span>
-            <h1 class="page-title">&#x1F397;&#xFE0F; Breast Cytology Assessment Result</h1>
+            <h1 class="page-title title-with-icon"><span class="title-icon-badge is-lavender" aria-hidden="true">{{ svg_icon('cytology', 20) }}</span><span>Breast Cytology Assessment Result</span></h1>
             <p class="page-subtitle">Statistical Malignancy Probability &bull; RBF Support Vector Machine</p>
         </div>
         <div class="page-header-actions">
@@ -31,7 +32,7 @@
 
     <div class="result-card">
         <div class="disclaimer-banner">
-            &#x2695;&#xFE0F;
+            <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('shield-check', 18) }}</span>
             <div>
                 <strong>Decision Support Estimate:</strong> This assessment provides statistical malignancy probability derived from cell nuclear morphology. It is generated for educational and clinical decision-support purposes only and does <strong>not</strong> constitute an official medical diagnosis. Diagnostic confirmation requires histological tissue biopsy and licensed pathology examination.
             </div>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Diabetes Assessment Result" %}
 {% set topbar_badge = "Metabolic Module" %}
@@ -15,7 +16,7 @@
     <div class="page-header">
         <div class="page-header-copy">
             <span class="page-eyebrow">Decision Support Output</span>
-            <h1 class="page-title">&#x1FA78; Diabetes Assessment Result</h1>
+            <h1 class="page-title title-with-icon"><span class="title-icon-badge is-diabetes" aria-hidden="true">{{ svg_icon('droplet', 20) }}</span><span>Diabetes Assessment Result</span></h1>
             <p class="page-subtitle">Statistical Diabetes Risk Estimate &bull; Random Forest Classifier</p>
         </div>
         <div class="page-header-actions">
@@ -31,7 +32,7 @@
 
     <div class="result-card">
         <div class="disclaimer-banner">
-            &#x2695;&#xFE0F;
+            <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('shield-check', 18) }}</span>
             <div>
                 <strong>Decision Support Estimate:</strong> This assessment provides statistical risk estimation based on machine learning modeling for decision support and education. Model probability scores and risk tiers (LOW / MODERATE / HIGH) are heuristic computational estimates, <strong>not</strong> clinically validated diagnostic categories. Formal diagnosis requires clinical laboratory evaluation (e.g., Fasting Plasma Glucose, OGTT, HbA1c) and licensed physician assessment.
             </div>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Diabetes Clinical Analytics" %}
 {% set topbar_badge = "Metabolic Module" %}
@@ -30,7 +31,7 @@
 </div>
 
 <div class="disclaimer-banner no-print">
-    <span class="protocol-banner-icon" aria-hidden="true">&#9432;</span>
+    <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('info', 18) }}</span>
     <div>
         <strong>Clinical Decision Support:</strong> These metabolic probabilities and threshold alerts support licensed medical practitioners and do not establish a standalone diagnosis.
     </div>

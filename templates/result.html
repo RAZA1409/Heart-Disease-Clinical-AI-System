@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Heart Disease Assessment Result" %}
 {% set topbar_badge = "Cardiovascular Module" %}
@@ -19,7 +20,7 @@
     <div class="page-header">
         <div class="page-header-copy">
             <span class="page-eyebrow">Decision Support Output</span>
-            <h1 class="page-title">&#x1FAC0; AI Clinical Assessment Result</h1>
+            <h1 class="page-title title-with-icon"><span class="title-icon-badge" aria-hidden="true">{{ svg_icon('heart', 20) }}</span><span>AI Clinical Assessment Result</span></h1>
             <p class="page-subtitle">Heart Disease Clinical Assessment Result &bull; Decision Support</p>
         </div>
         <div class="page-header-actions">
@@ -35,7 +36,7 @@
 
     <div class="result-card">
         <div class="disclaimer-banner">
-            &#x2695;&#xFE0F;
+            <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('shield-check', 18) }}</span>
             <div>
                 <strong>Clinical Decision Support Estimate:</strong> This assessment provides statistical cardiovascular risk estimation based on machine learning modeling for clinical decision support and education. Model probability scores and risk tiers (LOW / MODERATE / HIGH) are computational estimates, <strong>not</strong> confirmed medical diagnoses. Formal medical evaluation requires physician assessment and standardized diagnostic testing.
             </div>

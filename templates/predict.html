@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Heart Disease Risk Assessment" %}
 {% set topbar_badge = "Cardiovascular Module" %}
@@ -26,7 +27,7 @@
 
 <!-- CLINICAL PROTOCOL BANNER -->
 <div class="protocol-banner">
-    <span class="protocol-banner-icon" aria-hidden="true">&#x2139;&#xFE0F;</span>
+    <span class="protocol-banner-icon" aria-hidden="true">{{ svg_icon('info', 18) }}</span>
     <div class="protocol-banner-text">
         <strong>Clinical Decision Support Protocol &mdash; Statlog/Cleveland Schema:</strong> Enter verified patient physiological biomarkers and stress test readings to evaluate coronary artery disease probability. All 13 clinical parameters are evaluated through standard logistic regression probability estimation. This academic decision-support project is not a substitute for professional medical diagnosis.
     </div>

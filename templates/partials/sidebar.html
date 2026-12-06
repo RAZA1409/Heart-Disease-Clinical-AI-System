@@ -23,7 +23,7 @@
     <nav class="sidebar-nav">
         <div class="nav-group">
             <div class="nav-section-label">Overview</div>
-            <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}is-active{% endif %}">
+            <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}is-active{% endif %}"{% if request.endpoint == 'dashboard' %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -40,7 +40,7 @@
 
         <div class="nav-group">
             <div class="nav-section-label">Risk Assessments</div>
-            <a href="{{ url_for('predict_page') }}" class="nav-item {% if request.endpoint in ['predict_page', 'predict'] %}is-active{% endif %}">
+            <a href="{{ url_for('predict_page') }}" class="nav-item {% if request.endpoint in ['predict_page', 'predict'] %}is-active{% endif %}"{% if request.endpoint in ['predict_page', 'predict'] %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -51,7 +51,7 @@
                 </span>
                 <span class="nav-pill-tag">LR</span>
             </a>
-            <a href="{{ url_for('diabetes_predict_page') }}" class="nav-item {% if request.endpoint in ['diabetes_predict_page', 'diabetes_predict'] %}is-active{% endif %}">
+            <a href="{{ url_for('diabetes_predict_page') }}" class="nav-item {% if request.endpoint in ['diabetes_predict_page', 'diabetes_predict'] %}is-active{% endif %}"{% if request.endpoint in ['diabetes_predict_page', 'diabetes_predict'] %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -61,7 +61,7 @@
                     <span class="nav-item-text">Diabetes Form</span>
                 </span>
             </a>
-            <a href="{{ url_for('breast_cancer_predict_page') }}" class="nav-item {% if request.endpoint in ['breast_cancer_predict_page', 'breast_cancer_predict'] %}is-active{% endif %}">
+            <a href="{{ url_for('breast_cancer_predict_page') }}" class="nav-item {% if request.endpoint in ['breast_cancer_predict_page', 'breast_cancer_predict'] %}is-active{% endif %}"{% if request.endpoint in ['breast_cancer_predict_page', 'breast_cancer_predict'] %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -76,7 +76,7 @@
 
         <div class="nav-group">
             <div class="nav-section-label">Patient History</div>
-            <a href="{{ url_for('history') }}" class="nav-item {% if request.endpoint in ['history', 'patient_detail'] %}is-active{% endif %}">
+            <a href="{{ url_for('history') }}" class="nav-item {% if request.endpoint in ['history', 'patient_detail'] %}is-active{% endif %}"{% if request.endpoint in ['history', 'patient_detail'] %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -87,7 +87,7 @@
                     <span class="nav-item-text">Heart History</span>
                 </span>
             </a>
-            <a href="{{ url_for('diabetes_history') }}" class="nav-item {% if request.endpoint in ['diabetes_history', 'diabetes_patient_detail'] %}is-active{% endif %}">
+            <a href="{{ url_for('diabetes_history') }}" class="nav-item {% if request.endpoint in ['diabetes_history', 'diabetes_patient_detail'] %}is-active{% endif %}"{% if request.endpoint in ['diabetes_history', 'diabetes_patient_detail'] %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -98,7 +98,7 @@
                     <span class="nav-item-text">Diabetes History</span>
                 </span>
             </a>
-            <a href="{{ url_for('breast_cancer_history') }}" class="nav-item {% if request.endpoint in ['breast_cancer_history', 'breast_cancer_patient_detail'] %}is-active{% endif %}">
+            <a href="{{ url_for('breast_cancer_history') }}" class="nav-item {% if request.endpoint in ['breast_cancer_history', 'breast_cancer_patient_detail'] %}is-active{% endif %}"{% if request.endpoint in ['breast_cancer_history', 'breast_cancer_patient_detail'] %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -112,7 +112,7 @@
 
         <div class="nav-group">
             <div class="nav-section-label">Clinical Analytics</div>
-            <a href="{{ url_for('heart_analytics') }}" class="nav-item {% if request.endpoint == 'heart_analytics' %}is-active{% endif %}">
+            <a href="{{ url_for('heart_analytics') }}" class="nav-item {% if request.endpoint == 'heart_analytics' %}is-active{% endif %}"{% if request.endpoint == 'heart_analytics' %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -124,7 +124,7 @@
                     <span class="nav-item-text">Heart Analytics</span>
                 </span>
             </a>
-            <a href="{{ url_for('diabetes_analytics') }}" class="nav-item {% if request.endpoint == 'diabetes_analytics' %}is-active{% endif %}">
+            <a href="{{ url_for('diabetes_analytics') }}" class="nav-item {% if request.endpoint == 'diabetes_analytics' %}is-active{% endif %}"{% if request.endpoint == 'diabetes_analytics' %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -134,7 +134,7 @@
                     <span class="nav-item-text">Diabetes Analytics</span>
                 </span>
             </a>
-            <a href="{{ url_for('breast_cancer_analytics') }}" class="nav-item {% if request.endpoint == 'breast_cancer_analytics' %}is-active{% endif %}">
+            <a href="{{ url_for('breast_cancer_analytics') }}" class="nav-item {% if request.endpoint == 'breast_cancer_analytics' %}is-active{% endif %}"{% if request.endpoint == 'breast_cancer_analytics' %} aria-current="page"{% endif %}>
                 <span class="nav-item-main">
                     <span class="nav-item-icon" aria-hidden="true">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

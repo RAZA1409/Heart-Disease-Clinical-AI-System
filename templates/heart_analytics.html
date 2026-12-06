@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
 
 {% set topbar_title = "Heart Disease Analytics" %}
 {% set topbar_badge = "Cardiovascular Module" %}
@@ -30,9 +31,9 @@
 
 <!-- DISEASE ANALYTICS SWITCHER -->
 <nav class="analytics-switcher no-print" aria-label="Disease Analytics Navigation">
-    <a href="{{ url_for('heart_analytics') }}" class="switcher-tab is-active">&#x1FAC0; Cardiovascular</a>
-    <a href="{{ url_for('diabetes_analytics') }}" class="switcher-tab">&#x1FA78; Diabetes Mellitus</a>
-    <a href="{{ url_for('breast_cancer_analytics') }}" class="switcher-tab">&#x1F397;&#xFE0F; Breast Cancer</a>
+    <a href="{{ url_for('heart_analytics') }}" class="switcher-tab is-active" aria-current="page">{{ svg_icon('heart', 15) }} Cardiovascular</a>
+    <a href="{{ url_for('diabetes_analytics') }}" class="switcher-tab">{{ svg_icon('droplet', 15) }} Diabetes Mellitus</a>
+    <a href="{{ url_for('breast_cancer_analytics') }}" class="switcher-tab">{{ svg_icon('cytology', 15) }} Breast Cancer</a>
 </nav>
 
 <!-- EXECUTIVE KPI SECTION -->
@@ -41,7 +42,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Assessed Cohort</span>
-            <span class="kpi-icon" aria-hidden="true">&#x1F465;</span>
+            <span class="kpi-icon" aria-hidden="true">{{ svg_icon('users', 16) }}</span>
         </div>
         <div class="kpi-value">{{ patient_stats.total_patients }}</div>
         <div class="kpi-subtext">Clinical cardiovascular records</div>
@@ -50,7 +51,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Test Accuracy</span>
-            <span class="kpi-icon" aria-hidden="true">&#x1F3AF;</span>
+            <span class="kpi-icon" aria-hidden="true">{{ svg_icon('target', 16) }}</span>
         </div>
         <div class="kpi-value kpi-value-primary">{% if model_performance.accuracy is not none %}{{ model_performance.accuracy }}%{% else %}N/A{% endif %}</div>
         <div class="kpi-subtext">Logistic Regression Classifier</div>
@@ -59,7 +60,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">ROC-AUC Score</span>
-            <span class="kpi-icon" aria-hidden="true">&#x1F4C8;</span>
+            <span class="kpi-icon" aria-hidden="true">{{ svg_icon('trending-up', 16) }}</span>
         </div>
         <div class="kpi-value kpi-value-low">{{ model_performance.roc_auc if model_performance.roc_auc is not none else 'N/A' }}</div>
         <div class="kpi-subtext">Discriminative power</div>
@@ -68,9 +69,9 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Precision / Recall</span>
-            <span class="kpi-icon kpi-icon-lavender" aria-hidden="true">&#x2696;&#xFE0F;</span>
+            <span class="kpi-icon kpi-icon-lavender" aria-hidden="true">{{ svg_icon('scale', 16) }}</span>
         </div>
-        <div class="kpi-value" style="font-size: 20px; line-height: 1.4;">{% if model_performance.precision is not none and model_performance.recall is not none %}{{ model_performance.precision }}% <span class="cell-muted">/</span> {{ model_performance.recall }}%{% else %}N/A{% endif %}</div>
+        <div class="kpi-value kpi-value-compact">{% if model_performance.precision is not none and model_performance.recall is not none %}{{ model_performance.precision }}% <span class="cell-muted">/</span> {{ model_performance.recall }}%{% else %}N/A{% endif %}</div>
         <div class="kpi-subtext">Sensitivity-balanced weighting</div>
     </div>
 
@@ -86,7 +87,7 @@
     <div class="kpi-card">
         <div class="kpi-header">
             <span class="kpi-label">Mean Patient Age</span>
-            <span class="kpi-icon" aria-hidden="true">&#x1F4C5;</span>
+            <span class="kpi-icon" aria-hidden="true">{{ svg_icon('calendar', 16) }}</span>
         </div>
         <div class="kpi-value">{{ patient_stats.avg_age or 'N/A' }} <span class="cell-muted">yrs</span></div>
         <div class="kpi-subtext">Cardiovascular demographic mean</div>
