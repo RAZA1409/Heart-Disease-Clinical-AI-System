@@ -88,7 +88,9 @@ def csrf_protect():
     generate_csrf_token()
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
         if request.is_json:
-            token = request.headers.get("X-CSRFToken") or (request.get_json(silent=True) or {}).get("csrf_token")
+            json_body = request.get_json(silent=True)
+            json_token = json_body.get("csrf_token") if isinstance(json_body, dict) else None
+            token = request.headers.get("X-CSRFToken") or json_token
         else:
             token = request.form.get("csrf_token")
 
@@ -2244,13 +2246,18 @@ def ai_assistant():
     # Get request data
     # --------------------------------------------------------
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
 
     user_message = str(data.get("message") or "").strip()
     patient_id = str(data.get("patient_id") or "").strip()
 
     if not user_message:
         return {"error": "Message is required"}, 400
+
+    if len(user_message) > 2000:
+        return {"error": "Message exceeds maximum allowed length (2000 characters)"}, 400
 
     if not patient_id:
         return {"error": "Patient information is missing"}, 400
