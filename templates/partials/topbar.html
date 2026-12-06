@@ -1,0 +1,30 @@
+<header class="topbar">
+    <div class="topbar-left">
+        <button id="sidebarOpenBtn" type="button" class="mobile-nav-toggle" aria-label="Open navigation menu" aria-controls="appSidebar" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+
+        <div class="topbar-context">
+            <span class="topbar-breadcrumb">Clinical Workspace</span>
+            <span class="topbar-breadcrumb" aria-hidden="true">/</span>
+            <span class="topbar-title">{% block topbar_title %}{{ topbar_title | default('Multi-Disease Clinical AI') }}{% endblock %}</span>
+            {% if topbar_badge is defined and topbar_badge %}
+                <span class="badge badge-lavender">{{ topbar_badge }}</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="topbar-right no-print">
+        <span class="user-pill">
+            <span class="user-pill-dot" aria-hidden="true"></span>
+            <span class="user-pill-label">{{ session.get('user') or 'Doctor' }}</span>
+        </span>
+        {% block topbar_actions %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-sm">Dashboard</a>
+        {% endblock %}
+    </div>
+</header>

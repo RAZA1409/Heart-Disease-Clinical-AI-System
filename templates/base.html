@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Multi-Disease Clinical AI System{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%235B7FA6'/><path d='M12 6v12M6 12h12' stroke='white' stroke-width='2.5' stroke-linecap='round'/></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    <a href="#main-content" class="skip-link no-print">Skip to main content</a>
+    {% block shell %}
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <div class="app-shell">
+        {% include 'partials/sidebar.html' %}
+
+        <div class="app-main">
+            {% include 'partials/topbar.html' %}
+
+            <main id="main-content" class="page-content" tabindex="-1">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="alert-stack" role="status" aria-live="polite">
+                            {% for category, message in messages %}
+                                {% set alert_cls = 'alert-info' %}
+                                {% if category == 'success' %}
+                                    {% set alert_cls = 'alert-success' %}
+                                {% elif category in ('error', 'danger') %}
+                                    {% set alert_cls = 'alert-error' %}
+                                {% elif category == 'warning' %}
+                                    {% set alert_cls = 'alert-warning' %}
+                                {% endif %}
+                                <div class="alert {{ alert_cls }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <div id="confirmDeleteBackdrop" class="ui-modal-backdrop no-print" hidden aria-hidden="true" inert>
+        <div
+            id="confirmDeleteDialog"
+            class="ui-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirmDeleteTitle"
+            aria-describedby="confirmDeleteMessage">
+            <div class="ui-modal-header">
+                <div class="ui-modal-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 6h18"></path>
+                        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"></path>
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h2 id="confirmDeleteTitle" class="ui-modal-title">Confirm Record Deletion</h2>
+                    <p id="confirmDeleteMessage" class="ui-modal-desc">Are you sure you want to permanently delete this patient record? This action cannot be undone.</p>
+                </div>
+            </div>
+            <div class="ui-modal-actions">
+                <button type="button" id="confirmDeleteCancel" class="btn btn-secondary">Cancel</button>
+                <button type="button" id="confirmDeleteApprove" class="btn btn-danger">Delete Record</button>
+            </div>
+        </div>
+    </div>
+    {% endblock %}
+
+    <script>
+        (function () {
+            var sidebar = document.getElementById("appSidebar");
+            var backdrop = document.getElementById("sidebarBackdrop");
+            var openBtn = document.getElementById("sidebarOpenBtn");
+            var closeBtn = document.getElementById("sidebarCloseBtn");
+
+            if (!sidebar || !backdrop) {
+                return;
+            }
+
+            function setSidebarOpen(isOpen, restoreFocus) {
+                if (isOpen) {
+                    sidebar.classList.add("is-open");
+                    backdrop.classList.add("is-visible");
+                    backdrop.setAttribute("aria-hidden", "false");
+                    if (openBtn) {
+                        openBtn.setAttribute("aria-expanded", "true");
+                    }
+                    if (closeBtn) {
+                        window.setTimeout(function () {
+                            closeBtn.focus();
+                        }, 40);
+                    }
+                } else {
+                    sidebar.classList.remove("is-open");
+                    backdrop.classList.remove("is-visible");
+                    backdrop.setAttribute("aria-hidden", "true");
+                    if (openBtn) {
+                        openBtn.setAttribute("aria-expanded", "false");
+                        if (restoreFocus) {
+                            openBtn.focus();
+                        }
+                    }
+                }
+            }
+
+            if (openBtn) {
+                openBtn.addEventListener("click", function () {
+                    var opening = !sidebar.classList.contains("is-open");
+                    setSidebarOpen(opening, !opening);
+                });
+            }
+
+            if (closeBtn) {
+                closeBtn.addEventListener("click", function () {
+                    setSidebarOpen(false, true);
+                });
+            }
+
+            backdrop.addEventListener("click", function () {
+                setSidebarOpen(false, true);
+            });
+
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && sidebar.classList.contains("is-open")) {
+                    setSidebarOpen(false, true);
+                }
+            });
+        })();
+    </script>
+    <script src="{{ url_for('static', filename='js/ui-a11y.js') }}" defer></script>
+    <script>
+        if (typeof Chart !== "undefined" && Chart.defaults && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            Chart.defaults.animation = false;
+            if (Chart.defaults.transitions && Chart.defaults.transitions.active && Chart.defaults.transitions.active.animation) {
+                Chart.defaults.transitions.active.animation.duration = 0;
+            }
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

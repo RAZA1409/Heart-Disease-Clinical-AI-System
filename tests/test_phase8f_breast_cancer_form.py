@@ -308,20 +308,27 @@ class Phase8FBreastCancerFormTests(unittest.TestCase):
     # =========================================================================
 
     def test_10_theme_palette_and_responsive_rules(self):
-        """Verify approved theme palette (#0b1329, #1e293b, #ec4899) and responsive rules."""
+        """Verify approved Mist Blue & Soft Lavender theme palette and responsive rules."""
         client = self.get_auth_client()
         res = client.get("/breast_cancer/predict")
+        self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
 
-        self.assertIn("#0b1329", html)  # Deep Navy background
-        self.assertIn("#1e293b", html)  # Elevated Slate Card
-        self.assertIn("#ec4899", html)  # Pink disease accent
+        self.assertIn("/static/css/main.css", html)
         self.assertNotIn("194, 44, 106", html)  # No legacy magenta glow
+        self.assertNotIn("#0b1329", html.lower())  # No legacy dark theme
+
+        css_res = client.get("/static/css/main.css")
+        self.assertEqual(css_res.status_code, 200)
+        css = css_res.get_data(as_text=True).lower()
+        css_res.close()
+        for hex_token in ("#eaf0f7", "#dfe8f3", "#f8fafd", "#5b7fa6", "#968abf", "#1f293d"):
+            self.assertIn(hex_token, css)
 
         # Responsive styling
-        self.assertIn("overflow-x: hidden", html)
-        self.assertIn("@media (max-width: 768px)", html)
-        self.assertIn("box-sizing: border-box", html)
+        self.assertIn("overflow-x: hidden", css)
+        self.assertIn("@media (max-width: 768px)", css)
+        self.assertIn("box-sizing: border-box", css)
 
     # =========================================================================
     # 11. CSRF Protection: Missing Token

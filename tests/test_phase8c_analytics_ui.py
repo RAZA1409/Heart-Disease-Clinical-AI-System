@@ -260,7 +260,7 @@ class Phase8CAnalyticsUITests(unittest.TestCase):
     # =========================================================================
 
     def test_08_no_magenta_glow_and_consistent_palette(self):
-        """Verify elimination of old magenta hover glow and presence of approved theme palette."""
+        """Verify elimination of old dark/magenta styling and presence of approved Mist Blue & Soft Lavender theme."""
         client = self.get_auth_client()
 
         for endpoint in ["/analytics/heart", "/analytics/diabetes", "/analytics/breast_cancer"]:
@@ -268,12 +268,17 @@ class Phase8CAnalyticsUITests(unittest.TestCase):
             self.assertEqual(res.status_code, 200)
             html = res.get_data(as_text=True)
 
-            # Ensure old magenta glow is absent
+            # Ensure old magenta glow and legacy dark slate palette are absent
             self.assertNotIn("194, 44, 106", html, f"Magenta glow found in {endpoint}")
-            # Ensure approved background palette #0b1329 is used
-            self.assertIn("#0b1329", html)
-            # Ensure approved card background #1e293b is used
-            self.assertIn("#1e293b", html)
+            self.assertNotIn("#0b1329", html.lower(), f"Old dark background found in {endpoint}")
+            self.assertIn("/static/css/main.css", html)
+
+        css_res = client.get("/static/css/main.css")
+        self.assertEqual(css_res.status_code, 200)
+        css = css_res.get_data(as_text=True).lower()
+        css_res.close()
+        for hex_token in ("#eaf0f7", "#dfe8f3", "#f8fafd", "#5b7fa6", "#968abf", "#1f293d"):
+            self.assertIn(hex_token, css)
 
 
     # =========================================================================
@@ -293,22 +298,22 @@ class Phase8CAnalyticsUITests(unittest.TestCase):
             res_heart = client.get("/analytics/heart")
             self.assertEqual(res_heart.status_code, 200)
             html_heart = res_heart.get_data(as_text=True)
-            self.assertIn('<div class="kpi-value" style="color: #38bdf8;">N/A</div>', html_heart)
-            self.assertNotIn('<div class="kpi-value" style="color: #38bdf8;">90.74%</div>', html_heart)
+            self.assertIn('<div class="kpi-value kpi-value-primary">N/A</div>', html_heart)
+            self.assertNotIn('<div class="kpi-value kpi-value-primary">90.74%</div>', html_heart)
 
             # Diabetes KPI shows N/A
             res_diab = client.get("/analytics/diabetes")
             self.assertEqual(res_diab.status_code, 200)
             html_diab = res_diab.get_data(as_text=True)
-            self.assertIn('<div class="kpi-value" style="color: #38bdf8;">N/A</div>', html_diab)
-            self.assertNotIn('<div class="kpi-value" style="color: #38bdf8;">75.32%</div>', html_diab)
+            self.assertIn('<div class="kpi-value kpi-value-primary">N/A</div>', html_diab)
+            self.assertNotIn('<div class="kpi-value kpi-value-primary">75.32%</div>', html_diab)
 
             # Breast Cancer KPI shows N/A
             res_cancer = client.get("/analytics/breast_cancer")
             self.assertEqual(res_cancer.status_code, 200)
             html_cancer = res_cancer.get_data(as_text=True)
-            self.assertIn('<div class="kpi-value" style="color: #38bdf8;">N/A</div>', html_cancer)
-            self.assertNotIn('<div class="kpi-value" style="color: #38bdf8;">98.25%</div>', html_cancer)
+            self.assertIn('<div class="kpi-value kpi-value-primary">N/A</div>', html_cancer)
+            self.assertNotIn('<div class="kpi-value kpi-value-primary">98.25%</div>', html_cancer)
 
 
 if __name__ == "__main__":

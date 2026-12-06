@@ -288,18 +288,23 @@ class Phase8BDashboardUITests(unittest.TestCase):
     # =========================================================================
 
     def test_06_no_magenta_glow_or_unapproved_styling(self):
-        """Verify elimination of old magenta hover glow and presence of approved theme palette."""
+        """Verify elimination of old dark/magenta styling and presence of approved Mist Blue & Soft Lavender theme."""
         client = self.get_auth_client()
         res = client.get("/dashboard")
         self.assertEqual(res.status_code, 200)
 
         html = res.get_data(as_text=True)
-        # Ensure old magenta glow rgba(194, 44, 106, ...) is absent
+        # Ensure old magenta glow and dark-slate inline palette are absent
         self.assertNotIn("194, 44, 106", html, "Magenta hover glow must be removed")
-        # Ensure approved background palette #0b1329 is used
-        self.assertIn("#0b1329", html)
-        # Ensure approved card background #1e293b is used
-        self.assertIn("#1e293b", html)
+        self.assertNotIn("#0b1329", html.lower(), "Old dark theme background must be removed")
+        self.assertIn("/static/css/main.css", html)
+
+        css_res = client.get("/static/css/main.css")
+        self.assertEqual(css_res.status_code, 200)
+        css = css_res.get_data(as_text=True).lower()
+        css_res.close()
+        for hex_token in ("#eaf0f7", "#dfe8f3", "#f8fafd", "#5b7fa6", "#968abf", "#1f293d"):
+            self.assertIn(hex_token, css)
 
 
 if __name__ == "__main__":

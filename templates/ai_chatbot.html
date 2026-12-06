@@ -1,351 +1,211 @@
 {# ==============================================================================
-   REUSABLE CLINICAL AI CHATBOT COMPONENT
+   REUSABLE CLINICAL AI ASSISTANT COMPONENT
    Shared across Heart Disease, Diabetes, and Breast Cancer patient detail views.
+   Safe DOM construction only (XSS-hardened).
    ============================================================================== #}
 
 {% set d_type = disease_type if disease_type is defined else ('diabetes' if patient.glucose is defined else ('breast_cancer' if patient.mean_radius is defined else 'heart')) %}
 
-{% if d_type == 'diabetes' %}
-    {% set d_icon = '🩸' %}
-    {% set d_title = 'Diabetes AI Assistant' %}
-    {% set d_module = 'Diabetes Mellitus' %}
-    {% set d_accent = '#0284c7' %}
-    {% set d_accent_dark = '#0369a1' %}
-    {% set default_questions = [
-        'Why is this patient classified as high risk?',
-        'Explain the glucose level for this patient',
-        'How does BMI affect this metabolic prediction?',
-        'What clinical lifestyle modifications are advised?'
-    ] %}
-{% elif d_type == 'breast_cancer' %}
-    {% set d_icon = '🎗️' %}
-    {% set d_title = 'Breast Cytology AI Assistant' %}
-    {% set d_module = 'Breast Cytology' %}
-    {% set d_accent = '#ec4899' %}
-    {% set d_accent_dark = '#be185d' %}
-    {% set default_questions = [
-        'Explain the cytological malignancy risk',
-        'What nuclear features contributed to this prediction?',
-        'What does the mean radius and area indicate?',
-        'What clinical diagnostic follow-up is recommended?'
-    ] %}
+{% if assistant_context is defined and assistant_context %}
+    {% set d_icon = assistant_context.icon %}
+    {% set d_title = assistant_context.title %}
+    {% set d_module = assistant_context.module_label %}
+    {% set d_short_module = assistant_context.short_module %}
+    {% set d_patient_id = assistant_context.patient_id %}
+    {% set d_risk_level = assistant_context.risk_level %}
+    {% set d_prob_display = assistant_context.probability_display %}
+    {% set d_pred_result = assistant_context.prediction_result %}
+    {% set d_abnormal_badge = assistant_context.abnormal_badge_text %}
+    {% set d_intro_summary = assistant_context.intro_summary %}
+    {% set default_questions = assistant_context.suggested_questions %}
 {% else %}
-    {% set d_icon = '🫀' %}
-    {% set d_title = 'Cardiovascular AI Assistant' %}
-    {% set d_module = 'Cardiovascular' %}
-    {% set d_accent = '#2563eb' %}
-    {% set d_accent_dark = '#1e40af' %}
-    {% set default_questions = [
-        'Why is this patient classified as high risk?',
-        'Why did the system give this probability?',
-        'What is the main cardiovascular risk factor?',
-        'What does the ST depression value mean for this patient?'
-    ] %}
+    {% set raw_risk = (patient.get('risk_level') or 'UNKNOWN') | upper %}
+    {% set d_risk_level = raw_risk if raw_risk in ['LOW', 'MODERATE', 'HIGH'] else 'UNKNOWN' %}
+    {% set d_prob_display = (patient.get('probability') ~ '%') if patient.get('probability') is not none else 'N/A' %}
+    {% set d_pred_result = patient.get('result') or 'Unavailable' %}
+    {% set d_patient_id = patient.get('patient_id') or 'Unavailable' %}
+    {% set d_abnormal_badge = 'Context Summary' %}
+    {% if d_type == 'diabetes' %}
+        {% set d_icon = '🩸' %}
+        {% set d_title = 'Diabetes AI Assistant' %}
+        {% set d_module = 'Diabetes Mellitus' %}
+        {% set d_short_module = 'diabetes' %}
+        {% if d_risk_level == 'LOW' %}
+            {% set default_questions = [
+                'Why is this patient classified as low diabetes risk?',
+                'How does the recorded glucose level influence this prediction?',
+                'How do BMI and insulin measurements relate to metabolic risk?',
+                'Which metabolic measurements should be monitored going forward?'
+            ] %}
+        {% elif d_risk_level == 'MODERATE' %}
+            {% set default_questions = [
+                'Which factors contributed to the moderate diabetes risk classification?',
+                'How do plasma glucose and BMI explain this probability?',
+                'Which metabolic parameters need attention?',
+                'What follow-up testing or lifestyle adjustments should be considered?'
+            ] %}
+        {% elif d_risk_level == 'HIGH' %}
+            {% set default_questions = [
+                'Which biomarkers drove the high-risk diabetes prediction?',
+                'What does the recorded plasma glucose indicate clinically?',
+                'How do BMI, blood pressure, and insulin contribute to metabolic risk?',
+                'What diagnostic follow-up should be discussed?'
+            ] %}
+        {% else %}
+            {% set default_questions = [
+                'Which metabolic biomarkers are recorded versus missing?',
+                'How should recorded glucose and BMI be interpreted?',
+                'Which metabolic measurements are outside reference ranges?',
+                'What clinical data is needed for complete risk evaluation?'
+            ] %}
+        {% endif %}
+    {% elif d_type == 'breast_cancer' %}
+        {% set d_icon = '🎗️' %}
+        {% set d_title = 'Breast Cancer AI Assistant' %}
+        {% set d_module = 'Breast Cancer (WDBC Cytology)' %}
+        {% set d_short_module = 'breast cytology' %}
+        {% if d_risk_level == 'LOW' %}
+            {% set default_questions = [
+                'Why did the model classify this assessment as low statistical risk?',
+                'How do mean radius and area compare within the WDBC feature set?',
+                'What do the concave points and texture measurements represent?',
+                'Why does a low statistical risk score still require routine clinical correlation rather than excluding malignancy?'
+            ] %}
+        {% elif d_risk_level == 'MODERATE' %}
+            {% set default_questions = [
+                'Why is this cytology profile categorized as moderate risk?',
+                'Which nuclear measurements stand out in this profile?',
+                'What do tumour perimeter and concavity values represent here?',
+                'What questions about follow-up evaluation should be discussed with a clinician or pathologist?'
+            ] %}
+        {% elif d_risk_level == 'HIGH' %}
+            {% set default_questions = [
+                'What factors align with this high-risk classification?',
+                'What do image-derived mean radius and area represent without calibrated physical units?',
+                'How do concave points and concavity relate to this statistical probability?',
+                'How should these findings be reviewed with a qualified clinician or pathologist?'
+            ] %}
+        {% else %}
+            {% set default_questions = [
+                'Which WDBC nuclear feature values are recorded or missing?',
+                'How should recorded tumour measurements be reviewed?',
+                'Are any nuclear features noted above unvalidated educational comparison cutoffs?',
+                'Why is pathologist and clinician review essential regardless of model metadata?'
+            ] %}
+        {% endif %}
+    {% else %}
+        {% set d_icon = '🫀' %}
+        {% set d_title = 'Cardiovascular AI Assistant' %}
+        {% set d_module = 'Cardiovascular Disease' %}
+        {% set d_short_module = 'cardiovascular' %}
+        {% if d_risk_level == 'LOW' %}
+            {% set default_questions = [
+                'Why is this patient classified as low risk?',
+                'Which factors contributed to this prediction?',
+                'Which clinical measurements should be monitored?',
+                'What lifestyle recommendations are relevant?'
+            ] %}
+        {% elif d_risk_level == 'MODERATE' %}
+            {% set default_questions = [
+                'Which factors contributed to the moderate-risk classification?',
+                'Which parameters need attention?',
+                'Why is the estimated probability at this level?',
+                'What follow-up should be considered?'
+            ] %}
+        {% elif d_risk_level == 'HIGH' %}
+            {% set default_questions = [
+                'Which factors contributed most to the high-risk prediction?',
+                'Which clinical parameters are concerning?',
+                'Why is the estimated probability elevated?',
+                'What follow-up should be discussed with a healthcare professional?'
+            ] %}
+        {% else %}
+            {% set default_questions = [
+                'Which cardiovascular measurements are recorded in this assessment?',
+                'What risk metadata is missing or unavailable for this record?',
+                'Which individual parameters are outside optimal range?',
+                'What clinical verification is needed before interpreting risk?'
+            ] %}
+        {% endif %}
+    {% endif %}
+    {% set d_intro_summary = 'I have loaded the ' ~ d_module ~ ' assessment (' ~ d_pred_result ~ ', ' ~ d_risk_level ~ ' risk tier, ' ~ d_prob_display ~ '). Model estimates do not establish or exclude a medical diagnosis.' %}
 {% endif %}
 
-<style>
-/* -------------------------------------------------------------
-   REUSABLE AI CLINICAL ASSISTANT STYLES
-   ------------------------------------------------------------- */
-.ai-chat-button {
-    position: fixed;
-    right: 25px;
-    bottom: 25px;
-    width: 62px;
-    height: 62px;
-    border-radius: 50%;
-    border: none;
-    background: linear-gradient(135deg, {{ d_accent }}, {{ d_accent_dark }});
-    color: white;
-    font-size: 28px;
-    cursor: grab;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    z-index: 9999;
-    transition: transform 0.2s, box-shadow 0.2s;
-    user-select: none;
-    touch-action: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.ai-chat-button:hover {
-    transform: scale(1.08);
-    box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
-}
-.ai-chat-button.dragging {
-    cursor: grabbing;
-    transform: scale(1.08);
-}
+{% set risk_chip_class = 'risk-low' if d_risk_level == 'LOW' else ('risk-moderate' if d_risk_level == 'MODERATE' else ('risk-high' if d_risk_level == 'HIGH' else 'risk-unknown')) %}
 
-/* Chat Window Modal */
-.ai-chat-box {
-    position: fixed;
-    right: 25px;
-    bottom: 100px;
-    width: 390px;
-    height: 540px;
-    max-height: calc(100vh - 120px);
-    background: #ffffff;
-    border-radius: 20px;
-    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.4);
-    display: none;
-    flex-direction: column;
-    overflow: hidden;
-    z-index: 9998;
-    border: 1px solid rgba(226, 232, 240, 0.9);
-    font-family: 'Poppins', sans-serif;
-}
+<!-- Mobile Backdrop Scrim -->
+<div class="ai-chat-backdrop" id="aiChatBackdrop" aria-hidden="true"></div>
 
-/* Header */
-.ai-chat-header {
-    background: linear-gradient(135deg, #0f172a, {{ d_accent_dark }});
-    color: white;
-    padding: 16px 18px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-.ai-chat-title {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.ai-chat-title .ai-avatar {
-    font-size: 24px;
-    line-height: 1;
-}
-.ai-chat-title strong {
-    font-size: 15px;
-    font-weight: 600;
-    color: #ffffff;
-    display: block;
-}
-.ai-chat-title small {
-    display: block;
-    font-size: 11px;
-    color: #cbd5e1;
-    margin-top: 2px;
-}
-.ai-close {
-    border: none;
-    background: rgba(255, 255, 255, 0.15);
-    color: white;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    font-size: 18px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.2s;
-}
-.ai-close:hover {
-    background: rgba(239, 68, 68, 0.8);
-}
-
-/* Messages Area */
-.ai-chat-messages {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px;
-    background: #f8fafc;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-.ai-message {
-    max-width: 88%;
-    padding: 12px 15px;
-    border-radius: 14px;
-    font-size: 13px;
-    line-height: 1.6;
-    word-wrap: break-word;
-    overflow-wrap: anywhere;
-}
-.ai-message.bot {
-    background: #ffffff;
-    color: #1e293b;
-    align-self: flex-start;
-    border: 1px solid #e2e8f0;
-    border-top-left-radius: 4px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-}
-.ai-message.user {
-    background: {{ d_accent }};
-    color: #ffffff;
-    align-self: flex-end;
-    border-top-right-radius: 4px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-.ai-message strong {
-    font-weight: 600;
-    color: inherit;
-}
-.ai-message.bot strong {
-    color: #0f172a;
-}
-.ai-message.loading {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: #64748b;
-    font-style: italic;
-}
-
-/* Quick Inquiry Questions */
-.ai-quick-title {
-    font-size: 11px;
-    font-weight: 600;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-top: 8px;
-    margin-bottom: 6px;
-}
-.ai-quick-questions {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-.ai-quick-questions button {
-    text-align: left;
-    padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    background: #f1f5f9;
-    color: #334155;
-    font-size: 12px;
-    cursor: pointer;
-    transition: all 0.2s;
-    font-family: inherit;
-}
-.ai-quick-questions button:hover {
-    background: #e2e8f0;
-    border-color: {{ d_accent }};
-    color: #0f172a;
-}
-
-/* Clinical Decision Support Disclaimer */
-.ai-disclaimer {
-    flex-shrink: 0;
-    padding: 8px 14px;
-    font-size: 10px;
-    color: #64748b;
-    background: #f1f5f9;
-    border-top: 1px solid #e2e8f0;
-    text-align: center;
-    line-height: 1.4;
-}
-
-/* Input Area */
-.ai-chat-input-area {
-    flex-shrink: 0;
-    display: flex;
-    padding: 10px 14px;
-    background: #ffffff;
-    border-top: 1px solid #e2e8f0;
-    gap: 8px;
-    align-items: center;
-}
-.ai-chat-input {
-    flex: 1;
-    padding: 10px 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    outline: none;
-    font-family: 'Poppins', sans-serif;
-    font-size: 13px;
-    resize: none;
-    line-height: 1.4;
-    max-height: 80px;
-    background: #f8fafc;
-    color: #0f172a;
-}
-.ai-chat-input:focus {
-    border-color: {{ d_accent }};
-    background: #ffffff;
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-}
-.ai-send-button {
-    width: 40px;
-    height: 40px;
-    border: none;
-    border-radius: 10px;
-    background: {{ d_accent }};
-    color: white;
-    font-size: 16px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.2s, transform 0.1s;
-}
-.ai-send-button:hover {
-    background: {{ d_accent_dark }};
-    transform: scale(1.04);
-}
-.ai-send-button:disabled {
-    background: #94a3b8;
-    cursor: not-allowed;
-    transform: none;
-}
-
-/* Mobile Responsiveness */
-@media (max-width: 600px) {
-    .ai-chat-box {
-        right: 10px;
-        bottom: 85px;
-        width: calc(100% - 20px);
-        height: 480px;
-    }
-    .ai-chat-button {
-        right: 15px;
-        bottom: 15px;
-        width: 56px;
-        height: 56px;
-        font-size: 24px;
-    }
-}
-</style>
-
-<!-- Floating Trigger Button -->
+<!-- Floating Launcher Pill -->
 <button
-    class="ai-chat-button"
+    type="button"
+    class="ai-chat-button no-print"
     id="aiChatButton"
-    title="{{ d_title }}"
-    aria-label="Open Clinical AI Assistant">
-    {{ d_icon }}
+    title="Open {{ d_title }}"
+    aria-label="Open {{ d_title }}"
+    aria-expanded="false"
+    aria-controls="aiChatBox">
+    <span class="ai-chat-btn-icon" aria-hidden="true">{{ d_icon }}</span>
+    <span class="ai-chat-btn-label" id="aiChatBtnLabel">AI Assistant</span>
+    <span class="ai-chat-btn-badge" id="aiChatBtnBadge" style="display: none;">0</span>
 </button>
 
-<!-- Chat Window -->
-<div class="ai-chat-box" id="aiChatBox" role="dialog" aria-label="Clinical AI Assistant">
+<!-- Floating Assistant Panel (Desktop Widget / Mobile Bottom Sheet) -->
+<section
+    class="ai-chat-box no-print"
+    id="aiChatBox"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="aiChatTitleHeading"
+    aria-hidden="true"
+    inert>
+    <div class="ai-sheet-handle" aria-hidden="true"></div>
+
     <!-- Header -->
-    <div class="ai-chat-header">
+    <header class="ai-chat-header">
         <div class="ai-chat-title">
-            <span class="ai-avatar">{{ d_icon }}</span>
-            <div>
-                <strong>{{ d_title }}</strong>
-                <small>{{ d_module }} Module • Explain result</small>
+            <span class="ai-avatar" aria-hidden="true">{{ d_icon }}</span>
+            <div style="min-width: 0;">
+                <strong id="aiChatTitleHeading">{{ d_title }}</strong>
+                <small>{{ d_module }} &bull; ID {{ d_patient_id }}</small>
             </div>
         </div>
-        <button type="button" class="ai-close" id="aiCloseButton" onclick="toggleAIChat()" aria-label="Close Assistant">×</button>
+        <div class="ai-chat-controls">
+            <button
+                type="button"
+                class="ai-ctrl-btn"
+                id="aiMinimizeButton"
+                title="Minimize assistant"
+                aria-label="Minimize {{ d_title }}">&minus;</button>
+            <button
+                type="button"
+                class="ai-close"
+                id="aiCloseButton"
+                title="Close assistant"
+                aria-label="Close {{ d_title }}">&times;</button>
+        </div>
+    </header>
+
+    <!-- Compact Authoritative Patient Risk Summary -->
+    <div class="ai-risk-strip" id="aiRiskStrip" aria-label="Selected patient risk summary">
+        <span class="ai-risk-chip {{ risk_chip_class }}" id="aiRiskTierChip">
+            {% if d_risk_level == 'UNKNOWN' %}RISK UNAVAILABLE{% else %}{{ d_risk_level }} RISK{% endif %}
+        </span>
+        <span class="ai-risk-chip" id="aiProbabilityChip">Prob: {{ d_prob_display }}</span>
+        <span class="ai-risk-chip" id="aiPredictionChip">{{ d_pred_result }}</span>
+        <span class="ai-risk-chip is-lavender" id="aiBiomarkerChip">{{ d_abnormal_badge }}</span>
     </div>
 
-    <!-- Messages Container -->
-    <div class="ai-chat-messages" id="aiChatMessages">
+    <!-- Scrollable Conversation Feed -->
+    <div class="ai-chat-messages" id="aiChatMessages" role="log" aria-live="polite" aria-label="Conversation with {{ d_title }}">
         <div class="ai-message bot">
-            👋 <strong>Hello, Doctor!</strong><br><br>
-            I am your <strong>{{ d_title }}</strong> for the <strong>{{ d_module }}</strong> module.<br>
-            I can explain this patient's prediction, probability score, contributing biomarkers, and risk factors.<br><br>
-
-            <div class="ai-quick-title">Suggested Inquiries:</div>
-            <div class="ai-quick-questions">
+            <strong>Hello, Clinician.</strong><br>
+            I am your <strong>{{ d_title }}</strong>.<br>
+            {{ d_intro_summary }}
+            <div class="ai-quick-title">Suggested Questions</div>
+            <div class="ai-quick-questions" id="aiQuickQuestions">
                 {% for q in default_questions %}
-                <button type="button" onclick="askAIQuestion('{{ q|replace('\'', '\\\'') }}')">
-                    {{ q }}
-                </button>
+                <button type="button" class="ai-quick-chip" data-question="{{ q }}">{{ q }}</button>
                 {% endfor %}
             </div>
         </div>
@@ -353,136 +213,194 @@
 
     <!-- Clinical Disclaimer -->
     <div class="ai-disclaimer">
-        ⚕️ <strong>Decision Support:</strong> AI explanations are statistical estimates for educational guidance. Not an official medical diagnosis.
+        <strong>Decision Support:</strong> Explains the stored assessment for guidance only; not an official medical diagnosis.
     </div>
 
-    <!-- Input Area -->
+    <!-- Inline Validation Message -->
+    <div class="ai-chat-validation" id="aiChatValidation" role="alert" aria-live="assertive"></div>
+
+    <!-- Sticky Composer -->
     <div class="ai-chat-input-area">
         <textarea
             id="aiChatInput"
             class="ai-chat-input"
-            placeholder="Ask about this patient's clinical parameters..."
+            placeholder="Ask about this {{ d_short_module }} assessment..."
             rows="1"
-            onkeydown="handleAIEnter(event)"
-        ></textarea>
+            aria-label="Ask a question about this patient's {{ d_short_module }} record"></textarea>
         <button
             type="button"
             class="ai-send-button"
             id="aiSendButton"
-            onclick="sendAIMessage()"
-            title="Send Message"
-        >
-            ➤
-        </button>
+            aria-label="Send message"
+            title="Send message (Enter)">&#10148;</button>
     </div>
-</div>
+</section>
 
 <script>
-(function() {
-    // Component Context Variables
-    const aiPatientId = "{{ patient['patient_id'] }}";
-    const aiDiseaseType = "{{ d_type }}";
-    const aiCsrfToken = "{{ csrf_token() }}";
+(function () {
+    const aiPatientId = {{ d_patient_id | tojson }};
+    const aiDiseaseType = {{ d_type | tojson }};
+    const aiCsrfToken = {{ csrf_token() | tojson }};
 
-    // Draggable Button Support
-    const btn = document.getElementById("aiChatButton");
-    let isDragging = false;
-    let startX = 0, startY = 0;
-    let startLeft = 0, startTop = 0;
-    let wasMoved = false;
+    const chatBtn = document.getElementById("aiChatButton");
+    const chatBtnLabel = document.getElementById("aiChatBtnLabel");
+    const chatBtnBadge = document.getElementById("aiChatBtnBadge");
+    const chatBox = document.getElementById("aiChatBox");
+    const backdrop = document.getElementById("aiChatBackdrop");
+    const minBtn = document.getElementById("aiMinimizeButton");
+    const closeBtn = document.getElementById("aiCloseButton");
+    const messagesEl = document.getElementById("aiChatMessages");
+    const inputEl = document.getElementById("aiChatInput");
+    const sendBtn = document.getElementById("aiSendButton");
+    const validationEl = document.getElementById("aiChatValidation");
+    const quickWrap = document.getElementById("aiQuickQuestions");
 
-    if (btn) {
-        btn.addEventListener("pointerdown", function(e) {
-            isDragging = true;
-            wasMoved = false;
-            startX = e.clientX;
-            startY = e.clientY;
-            const rect = btn.getBoundingClientRect();
-            startLeft = rect.left;
-            startTop = rect.top;
-            btn.classList.add("dragging");
-            btn.setPointerCapture(e.pointerId);
-        });
+    let isOpen = false;
+    let isMinimized = false;
+    let isRequestInFlight = false;
+    let turnCount = 0;
+    const conversationHistory = [];
 
-        btn.addEventListener("pointermove", function(e) {
-            if (!isDragging) return;
-            const dx = e.clientX - startX;
-            const dy = e.clientY - startY;
-            if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-                wasMoved = true;
-            }
-            if (!wasMoved) return;
-
-            let newLeft = Math.max(0, Math.min(startLeft + dx, window.innerWidth - btn.offsetWidth));
-            let newTop = Math.max(0, Math.min(startTop + dy, window.innerHeight - btn.offsetHeight));
-
-            btn.style.left = newLeft + "px";
-            btn.style.top = newTop + "px";
-            btn.style.right = "auto";
-            btn.style.bottom = "auto";
-        });
-
-        btn.addEventListener("pointerup", function(e) {
-            if (!isDragging) return;
-            isDragging = false;
-            btn.classList.remove("dragging");
-            try { btn.releasePointerCapture(e.pointerId); } catch(err) {}
-        });
-
-        btn.addEventListener("click", function() {
-            if (wasMoved) {
-                wasMoved = false;
-                return;
-            }
-            toggleAIChat();
-        });
+    function isMobileViewport() {
+        return window.innerWidth <= 600;
     }
 
-    // Toggle Chat Window
-    window.toggleAIChat = function() {
-        const chatBox = document.getElementById("aiChatBox");
+    function showValidation(text) {
+        if (!validationEl) return;
+        validationEl.textContent = text;
+        validationEl.classList.add("is-visible");
+    }
+
+    function clearValidation() {
+        if (!validationEl) return;
+        validationEl.textContent = "";
+        validationEl.classList.remove("is-visible");
+    }
+
+    function autoResizeInput() {
+        if (!inputEl) return;
+        inputEl.style.height = "auto";
+        inputEl.style.height = Math.min(inputEl.scrollHeight, 96) + "px";
+    }
+
+    function syncViewportHeight() {
         if (!chatBox) return;
-
-        if (chatBox.style.display === "flex") {
-            chatBox.style.display = "none";
+        if (isOpen && isMobileViewport() && window.visualViewport) {
+            const avail = Math.max(260, Math.round(window.visualViewport.height - 16));
+            chatBox.style.maxHeight = avail + "px";
         } else {
-            chatBox.style.display = "flex";
-            setTimeout(() => {
-                const inp = document.getElementById("aiChatInput");
-                if (inp) inp.focus();
-            }, 100);
+            chatBox.style.maxHeight = "";
+        }
+    }
+
+    function setLauncherState(openState, minimizedState) {
+        if (!chatBtn) return;
+        chatBtn.setAttribute("aria-expanded", openState ? "true" : "false");
+        chatBtn.classList.toggle("is-minimized", Boolean(minimizedState && !openState));
+
+        if (isMobileViewport() && openState) {
+            chatBtn.classList.add("is-hidden-mobile");
+        } else {
+            chatBtn.classList.remove("is-hidden-mobile");
+        }
+
+        if (chatBtnLabel) {
+            chatBtnLabel.textContent = (!openState && minimizedState && turnCount > 0)
+                ? "Resume Chat"
+                : "AI Assistant";
+        }
+        if (chatBtnBadge) {
+            if (!openState && turnCount > 0) {
+                chatBtnBadge.textContent = String(turnCount);
+                chatBtnBadge.style.display = "inline-flex";
+            } else {
+                chatBtnBadge.style.display = "none";
+            }
+        }
+    }
+
+    function openChatPanel() {
+        if (!chatBox) return;
+        isOpen = true;
+        isMinimized = false;
+        chatBox.style.display = "";
+        chatBox.inert = false;
+        chatBox.removeAttribute("inert");
+        chatBox.classList.remove("is-minimizing");
+        chatBox.classList.add("is-open");
+        chatBox.setAttribute("aria-hidden", "false");
+
+        if (backdrop) {
+            backdrop.classList.toggle("is-visible", isMobileViewport());
+            backdrop.setAttribute("aria-hidden", isMobileViewport() ? "false" : "true");
+        }
+
+        setLauncherState(true, false);
+        syncViewportHeight();
+
+        window.setTimeout(function () {
+            if (isOpen && inputEl) inputEl.focus();
+        }, 60);
+    }
+
+    function hideChatPanel(minimized) {
+        if (!chatBox) return;
+        isOpen = false;
+        isMinimized = Boolean(minimized);
+        chatBox.style.display = "";
+        chatBox.inert = true;
+        chatBox.setAttribute("inert", "");
+        chatBox.classList.toggle("is-minimizing", isMinimized);
+        chatBox.classList.remove("is-open");
+        chatBox.setAttribute("aria-hidden", "true");
+        chatBox.style.maxHeight = "";
+
+        if (backdrop) {
+            backdrop.classList.remove("is-visible");
+            backdrop.setAttribute("aria-hidden", "true");
+        }
+
+        setLauncherState(false, isMinimized);
+        if (chatBtn) chatBtn.focus();
+    }
+
+    window.toggleAIChat = function () {
+        if (isOpen) {
+            hideChatPanel(false);
+        } else {
+            openChatPanel();
         }
     };
 
-    // Keyboard Handler (Enter = Send, Shift+Enter = Newline)
-    window.handleAIEnter = function(event) {
-        if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            sendAIMessage();
+    window.minimizeAIChat = function () {
+        hideChatPanel(true);
+    };
+
+    function isUserNearBottom() {
+        if (!messagesEl) return true;
+        const distance = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
+        return distance <= 72;
+    }
+
+    function scrollMessagesIfAllowed(force) {
+        if (!messagesEl) return;
+        if (force || isUserNearBottom()) {
+            messagesEl.scrollTop = messagesEl.scrollHeight;
         }
-    };
+    }
 
-    // Quick Inquiry Trigger
-    window.askAIQuestion = function(question) {
-        const input = document.getElementById("aiChatInput");
-        if (!input) return;
-        input.value = question;
-        sendAIMessage();
-    };
-
-    // Safe DOM Message Construction (XSS Protected - Safe DOM nodes)
-    window.addAIMessage = function(message, type) {
-        const messages = document.getElementById("aiChatMessages");
-        if (!messages) return;
+    // Safe DOM Message Construction (XSS Protected - Safe DOM nodes only)
+    window.addAIMessage = function (message, type, retryQuestion) {
+        if (!messagesEl) return null;
+        const shouldScroll = type === "user" || isUserNearBottom();
 
         const messageDiv = document.createElement("div");
         messageDiv.className = "ai-message " + type;
 
-        // Treat all message content as untrusted; build DOM nodes safely
-        const rawMessage = String(message ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        const rawMessage = String(message == null ? "" : message).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
         const lines = rawMessage.split("\n");
 
-        lines.forEach((line, lineIndex) => {
+        lines.forEach(function (line, lineIndex) {
             let processedLine = line.replace(/\\([*_])/g, "$1");
             processedLine = processedLine.replace(/^#{1,6}\s*/, "");
             processedLine = processedLine.replace(/^\s*[*-]\s+/, "• ");
@@ -490,9 +408,8 @@
                 processedLine = "";
             }
 
-            // Parse bold markdown safely
             const parts = processedLine.split(/(\*\*.*?\*\*)/g);
-            parts.forEach(part => {
+            parts.forEach(function (part) {
                 if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
                     const boldContent = part.slice(2, -2);
                     if (boldContent.length > 0) {
@@ -510,35 +427,95 @@
             }
         });
 
-        messages.appendChild(messageDiv);
-        messages.scrollTop = messages.scrollHeight;
+        if (retryQuestion) {
+            const retryWrap = document.createElement("div");
+            const retryButton = document.createElement("button");
+            retryButton.type = "button";
+            retryButton.className = "ai-retry-btn";
+            retryButton.textContent = "Retry question";
+            retryButton.addEventListener("click", function () {
+                if (isRequestInFlight) return;
+                if (messageDiv.parentNode) {
+                    messageDiv.parentNode.removeChild(messageDiv);
+                }
+                sendAIMessage(retryQuestion, { skipAppendUser: true });
+            });
+            retryWrap.appendChild(retryButton);
+            messageDiv.appendChild(retryWrap);
+        }
+
+        messagesEl.appendChild(messageDiv);
+        scrollMessagesIfAllowed(shouldScroll);
         return messageDiv;
     };
 
-    // Send AI Message Function
-    window.sendAIMessage = async function() {
-        const input = document.getElementById("aiChatInput");
-        if (!input) return;
+    function removeLoader() {
+        const currentLoader = document.getElementById("aiLoadingIndicator");
+        if (currentLoader && currentLoader.parentNode) {
+            currentLoader.parentNode.removeChild(currentLoader);
+        }
+    }
 
-        const message = input.value.trim();
-        if (!message) return;
-
-        // Render user message
-        addAIMessage(message, "user");
-        input.value = "";
-        input.style.height = "auto";
-
-        // Display loading bubble
-        const messages = document.getElementById("aiChatMessages");
+    function showLoader() {
+        removeLoader();
+        if (!messagesEl) return;
+        const shouldScroll = isUserNearBottom();
         const loadingDiv = document.createElement("div");
         loadingDiv.className = "ai-message bot loading";
         loadingDiv.id = "aiLoadingIndicator";
-        loadingDiv.appendChild(document.createTextNode("🤔 Analyzing clinical patient data..."));
-        messages.appendChild(loadingDiv);
-        messages.scrollTop = messages.scrollHeight;
+        loadingDiv.appendChild(document.createTextNode("Analyzing clinical patient record..."));
+        messagesEl.appendChild(loadingDiv);
+        scrollMessagesIfAllowed(shouldScroll);
+    }
 
-        const sendBtn = document.getElementById("aiSendButton");
-        if (sendBtn) sendBtn.disabled = true;
+    window.handleAIEnter = function (event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            window.sendAIMessage();
+        }
+    };
+
+    window.askAIQuestion = function (question) {
+        if (!isOpen) {
+            openChatPanel();
+        }
+        window.sendAIMessage(question);
+    };
+
+    window.sendAIMessage = async function (overrideMessage, options) {
+        if (isRequestInFlight) return;
+        const opts = options || {};
+
+        let message = "";
+        if (typeof overrideMessage === "string") {
+            message = overrideMessage.trim();
+        } else if (inputEl) {
+            message = inputEl.value.trim();
+        }
+
+        if (!message) {
+            showValidation("Please enter a clinical question or select a suggested prompt above.");
+            if (inputEl) inputEl.focus();
+            return;
+        }
+
+        clearValidation();
+
+        if (!opts.skipAppendUser) {
+            window.addAIMessage(message, "user");
+            turnCount += 1;
+            if (typeof overrideMessage !== "string" && inputEl) {
+                inputEl.value = "";
+                autoResizeInput();
+            }
+        }
+
+        isRequestInFlight = true;
+        if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.setAttribute("aria-busy", "true");
+        }
+        showLoader();
 
         try {
             const response = await fetch("/ai_assistant", {
@@ -551,15 +528,12 @@
                     message: message,
                     patient_id: aiPatientId,
                     disease_type: aiDiseaseType,
+                    history: conversationHistory.slice(-6),
                     csrf_token: aiCsrfToken
                 })
             });
 
-            // Remove loading indicator
-            const currentLoader = document.getElementById("aiLoadingIndicator");
-            if (currentLoader && currentLoader.parentNode) {
-                currentLoader.parentNode.removeChild(currentLoader);
-            }
+            removeLoader();
 
             const contentType = response.headers.get("content-type") || "";
             let data;
@@ -567,26 +541,99 @@
                 data = await response.json();
             } else {
                 const text = await response.text();
-                data = { error: text || `HTTP ${response.status}` };
+                data = { error: text || ("HTTP " + response.status) };
             }
 
-            if (data && data.reply) {
-                addAIMessage(data.reply, "bot");
-            } else if (data && data.error) {
-                addAIMessage("⚠️ " + data.error, "bot");
+            if (response.ok && data && data.reply) {
+                window.addAIMessage(data.reply, "bot");
+                conversationHistory.push({ role: "user", text: message });
+                conversationHistory.push({ role: "assistant", text: data.reply });
             } else {
-                addAIMessage("⚠️ The AI assistant could not formulate a response. Please retry.", "bot");
+                const errText = (data && (data.reply || data.error))
+                    || "Unable to formulate a clinical explanation right now.";
+                window.addAIMessage(errText, "bot error", message);
             }
-
-        } catch (error) {
-            const currentLoader = document.getElementById("aiLoadingIndicator");
-            if (currentLoader && currentLoader.parentNode) {
-                currentLoader.parentNode.removeChild(currentLoader);
-            }
-            addAIMessage("⚠️ Connection Error: Unable to reach the server. Please check your network and retry.", "bot");
+        } catch (err) {
+            removeLoader();
+            window.addAIMessage(
+                "Connection error: unable to reach the server. Check your connection and retry.",
+                "bot error",
+                message
+            );
         } finally {
-            if (sendBtn) sendBtn.disabled = false;
+            isRequestInFlight = false;
+            if (sendBtn) {
+                sendBtn.disabled = false;
+                sendBtn.setAttribute("aria-busy", "false");
+            }
         }
     };
+
+    if (chatBtn) {
+        chatBtn.addEventListener("click", function () {
+            window.toggleAIChat();
+        });
+    }
+
+    if (minBtn) {
+        minBtn.addEventListener("click", function () {
+            window.minimizeAIChat();
+        });
+    }
+
+    if (closeBtn) {
+        closeBtn.addEventListener("click", function () {
+            hideChatPanel(false);
+        });
+    }
+
+    if (backdrop) {
+        backdrop.addEventListener("click", function () {
+            window.minimizeAIChat();
+        });
+    }
+
+    if (quickWrap) {
+        quickWrap.addEventListener("click", function (event) {
+            const btn = event.target.closest("button[data-question]");
+            if (!btn) return;
+            const q = btn.getAttribute("data-question") || btn.textContent || "";
+            window.askAIQuestion(q.trim());
+        });
+    }
+
+    if (inputEl) {
+        inputEl.addEventListener("keydown", window.handleAIEnter);
+        inputEl.addEventListener("input", function () {
+            clearValidation();
+            autoResizeInput();
+        });
+    }
+
+    if (sendBtn) {
+        sendBtn.addEventListener("click", function () {
+            window.sendAIMessage();
+        });
+    }
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && isOpen) {
+            hideChatPanel(true);
+        }
+    });
+
+    window.addEventListener("resize", function () {
+        setLauncherState(isOpen, isMinimized);
+        if (backdrop) {
+            const showMobileBackdrop = isOpen && isMobileViewport();
+            backdrop.classList.toggle("is-visible", showMobileBackdrop);
+            backdrop.setAttribute("aria-hidden", showMobileBackdrop ? "false" : "true");
+        }
+        syncViewportHeight();
+    });
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncViewportHeight);
+    }
 })();
 </script>

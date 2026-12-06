@@ -199,22 +199,27 @@ class Phase8EDiabetesFormTests(unittest.TestCase):
     # =========================================================================
 
     def test_05_design_system_and_responsive_constraints(self):
-        """Verify approved theme palette (#0b1329, #1e293b, #0284c7) and absence of magenta glow."""
+        """Verify approved Mist Blue & Soft Lavender theme palette, absence of legacy dark/magenta CSS, and responsive rules."""
         client = self.get_auth_client()
         res = client.get("/diabetes/predict")
         self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
 
-        # Palette
-        self.assertIn("#0b1329", html)  # Deep Navy background
-        self.assertIn("#1e293b", html)  # Slate Card background
-        self.assertIn("#0284c7", html)  # Diabetes accent blue
+        self.assertIn("/static/css/main.css", html)
         self.assertNotIn("194, 44, 106", html)  # No legacy magenta glow
+        self.assertNotIn("#0b1329", html.lower())  # No legacy dark theme
+
+        css_res = client.get("/static/css/main.css")
+        self.assertEqual(css_res.status_code, 200)
+        css = css_res.get_data(as_text=True).lower()
+        css_res.close()
+        for hex_token in ("#eaf0f7", "#dfe8f3", "#f8fafd", "#5b7fa6", "#968abf", "#1f293d"):
+            self.assertIn(hex_token, css)
 
         # Responsive overflow protection
-        self.assertIn("overflow-x: hidden", html)
-        self.assertIn("@media (max-width: 768px)", html)
-        self.assertIn("box-sizing: border-box", html)
+        self.assertIn("overflow-x: hidden", css)
+        self.assertIn("@media (max-width: 768px)", css)
+        self.assertIn("box-sizing: border-box", css)
 
     # =========================================================================
     # 6. Navigation Link Integrity
