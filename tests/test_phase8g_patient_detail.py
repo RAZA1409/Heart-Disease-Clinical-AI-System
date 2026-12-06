@@ -22,7 +22,7 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
-from app import app
+from app import app, generate_alerts, generate_explanation, generate_recommendation
 from database import get_db_connection, init_db
 
 
@@ -131,7 +131,16 @@ class Phase8GPatientDetailTests(unittest.TestCase):
         # Dynamic values for high risk subject
         self.assertIn("88.7%", html)
         self.assertIn("HIGH RISK", html)
-        self.assertIn("Blocked vessels", html)
+        self.assertIn("Multiple major vessels colored by fluoroscopy are recorded.", html)
+        self.assertIn("High Cholesterol detected", html)
+        self.assertIn("Elevated Blood Pressure", html)
+        self.assertIn("Cardiac stress detected", html)
+        self.assertIn("Reduce fatty food intake and monitor cholesterol levels.", html)
+        self.assertIn("Multiple clinical parameter flags detected. Review the recorded values in clinical context.", html)
+        self.assertNotIn("blocked vessels", html.lower())
+        self.assertNotIn("signs of blockage", html.lower())
+        self.assertNotIn("immediate cardiology consultation", html.lower())
+        self.assertNotIn("immediate attention required", html.lower())
 
     # =========================================================================
     # 3. Biomarker Cards & Status Classification
@@ -302,6 +311,87 @@ class Phase8GPatientDetailTests(unittest.TestCase):
         res_high = client.get("/patient/PID_PHASE8G_HIGH")
         self.assertIn("badge high", res_high.get_data(as_text=True))
         self.assertIn("HIGH RISK", res_high.get_data(as_text=True))
+
+    # =========================================================================
+    # 12. Legacy Helper Clinical Accuracy: ca Fluoroscopy & thalach Exercise HR
+    # =========================================================================
+
+    def test_12_legacy_heart_helpers_ca_and_thalach_safety(self):
+        """Verify ca > 1 and thalach < 60 omit blockage/resting-HR claims while valid flags remain intact."""
+        patient_ca_thalach = {
+            "chol": 180,
+            "trestbps": 115,
+            "thalach": 54,
+            "oldpeak": 0.4,
+            "ca": 2,
+        }
+        expl = generate_explanation(patient_ca_thalach)
+        recs = generate_recommendation(patient_ca_thalach)
+        alerts = generate_alerts(patient_ca_thalach)
+
+        self.assertIn("Multiple major vessels colored by fluoroscopy are recorded.", expl)
+        self.assertNotIn("blockage", expl.lower())
+        self.assertNotIn("below normal limits", expl.lower())
+
+        recs_joined = " ".join(recs).lower()
+        self.assertNotIn("blocked", recs_joined)
+        self.assertNotIn("immediate cardiology consultation", recs_joined)
+        self.assertNotIn("consult cardiologist", recs_joined)
+        self.assertIn("Maintain healthy lifestyle and regular checkups.", recs)
+
+        alerts_joined = " ".join(alerts).lower()
+        self.assertNotIn("low heart rate", alerts_joined)
+        self.assertNotIn("blocked", alerts_joined)
+        self.assertEqual(alerts, [])
+
+        # Existing valid flags (>= 3 triggers neutral summary note without emergency claim)
+        valid_high = {"chol": 240, "trestbps": 145, "thalach": 54, "oldpeak": 1.8, "ca": 2}
+        valid_alerts = generate_alerts(valid_high)
+        self.assertTrue(any("High Cholesterol" in a for a in valid_alerts))
+        self.assertTrue(any("Elevated Blood Pressure" in a for a in valid_alerts))
+        self.assertTrue(any("Cardiac stress" in a for a in valid_alerts))
+        self.assertTrue(
+            any("Multiple clinical parameter flags detected. Review the recorded values in clinical context." in a for a in valid_alerts)
+        )
+        valid_alerts_joined = " ".join(valid_alerts).lower()
+        self.assertNotIn("immediate attention required", valid_alerts_joined)
+        self.assertNotIn("🚨", valid_alerts_joined)
+
+        # Rendered /patient/<pid> route checks with ca > 1 and thalach < 60
+        conn = get_db_connection()
+        try:
+            conn.execute(
+                """
+                INSERT INTO patients (
+                    patient_id, patient_name, age, sex, cp, trestbps, chol, fbs,
+                    restecg, thalach, exang, oldpeak, slope, ca, thal,
+                    result, probability, risk_level, timestamp
+                ) VALUES (
+                    'PID_PHASE8G_CA_LOWHR', 'Edge Subject', 58, 1, 2, 115, 180, 0,
+                    0, 54, 0, 0.4, 1, 2, 2,
+                    'Absent', 22.0, 'LOW', '2026-11-14 10:45:00'
+                )
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        client = self.get_auth_client()
+        res = client.get("/patient/PID_PHASE8G_CA_LOWHR")
+        self.assertEqual(res.status_code, 200)
+        html = res.get_data(as_text=True)
+
+        self.assertIn("Major Vessels Colored (Fluoroscopy)", html)
+        self.assertIn("Status: Recorded", html)
+        self.assertIn("Multiple major vessels colored by fluoroscopy are recorded.", html)
+        self.assertNotIn("Blocked Vessels", html)
+        self.assertNotIn("blocked vessels", html.lower())
+        self.assertNotIn("signs of blockage", html.lower())
+        self.assertNotIn("immediate cardiology consultation", html.lower())
+        self.assertNotIn("low heart rate", html.lower())
+        self.assertNotIn("below normal limits", html.lower())
+        self.assertNotIn("Status: Low", html)
 
 
 if __name__ == "__main__":

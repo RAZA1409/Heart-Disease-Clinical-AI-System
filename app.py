@@ -27,6 +27,14 @@ from datetime import timedelta
 from flask import send_file
 from dotenv import load_dotenv
 from risk_config import classify_risk, LOW_RISK_THRESHOLD, MODERATE_RISK_THRESHOLD
+from clinical_assistant import (
+    resolve_assistant_patient,
+    build_patient_clinical_context,
+    build_assistant_system_instruction,
+    build_assistant_user_prompt,
+    format_conversation_history,
+    parse_optional_float,
+)
 # from openai import OpenAI
 
 load_dotenv()
@@ -1146,7 +1154,11 @@ def patient_detail(patient_id):
     # ----------------------------
     patient["Cholesterol Status"] = check_range(patient.get("chol"), max_val=200)
     patient["Resting BP Status"] = check_range(patient.get("trestbps"), min_val=90, max_val=120)
-    patient["Max Heart Rate Status"] = check_range(patient.get("thalach"), min_val=60, max_val=100)
+    # thalach is maximum heart rate achieved during exercise, not resting heart rate;
+    # record it neutrally instead of applying a 60-100 bpm resting threshold.
+    patient["Max Heart Rate Status"] = (
+        "Recorded" if parse_optional_float(patient.get("thalach")) is not None else "Unavailable"
+    )
     patient["ST Depression Status"] = check_range(patient.get("oldpeak"), max_val=1)
 
     patient["Probability (%)"] = round(safe_float(patient.get("probability")), 2)
@@ -1168,18 +1180,22 @@ def patient_detail(patient_id):
 
     # Key Driver Detection
     drivers = []
+    chol_val = parse_optional_float(patient.get("chol"))
+    bp_val = parse_optional_float(patient.get("trestbps"))
+    oldpeak_val = parse_optional_float(patient.get("oldpeak"))
+    ca_val = parse_optional_float(patient.get("ca"))
 
-    if patient.get("chol", 0) > 200:
+    if chol_val is not None and chol_val > 200:
         drivers.append("High Cholesterol")
 
-    if patient.get("trestbps", 0) > 130:
+    if bp_val is not None and bp_val > 130:
         drivers.append("High Blood Pressure")
 
-    if patient.get("oldpeak", 0) > 1:
+    if oldpeak_val is not None and oldpeak_val > 1:
         drivers.append("Cardiac Stress")
 
-    if patient.get("ca", 0) > 1:
-        drivers.append("Blocked Vessels")
+    if ca_val is not None and ca_val > 1:
+        drivers.append("Major Vessels Colored (Fluoroscopy)")
 
     key_driver = drivers[0] if drivers else "No major risk detected"
 
@@ -1206,27 +1222,39 @@ def patient_detail(patient_id):
     except:
         patient["cp_text"] = patient.get("cp")
 
-    return render_template("patient_detail.html", patient=patient)
+    assistant_bundle = build_patient_clinical_context(
+        "heart",
+        patient,
+        reverse_feature_map=REVERSE_FEATURE_MAP,
+        model_info=CACHED_MODEL_INFO,
+    )
+
+    return render_template(
+        "patient_detail.html",
+        patient=patient,
+        assistant_context=assistant_bundle["assistant_ui"],
+    )
 
 
 def generate_explanation(patient):
 
     explanations = []
+    chol_val = parse_optional_float(patient.get("chol"))
+    bp_val = parse_optional_float(patient.get("trestbps"))
+    oldpeak_val = parse_optional_float(patient.get("oldpeak"))
+    ca_val = parse_optional_float(patient.get("ca"))
 
-    if patient.get("chol", 0) > 200:
+    if chol_val is not None and chol_val > 200:
         explanations.append("Elevated cholesterol levels may increase cardiovascular risk.")
 
-    if patient.get("trestbps", 0) > 130:
+    if bp_val is not None and bp_val > 130:
         explanations.append("Blood pressure is higher than normal range.")
 
-    if patient.get("thalach", 0) < 60:
-        explanations.append("Heart rate is below normal limits.")
-
-    if patient.get("oldpeak", 0) > 1:
+    if oldpeak_val is not None and oldpeak_val > 1:
         explanations.append("ST depression indicates possible cardiac stress.")
 
-    if patient.get("ca", 0) > 1:
-        explanations.append("Multiple vessels show signs of blockage.")
+    if ca_val is not None and ca_val > 1:
+        explanations.append("Multiple major vessels colored by fluoroscopy are recorded.")
 
     if not explanations:
         return "All clinical parameters are within normal range."
@@ -1236,26 +1264,21 @@ def generate_explanation(patient):
 def generate_recommendation(patient):
 
     recommendations = []
+    chol_val = parse_optional_float(patient.get("chol"))
+    bp_val = parse_optional_float(patient.get("trestbps"))
+    oldpeak_val = parse_optional_float(patient.get("oldpeak"))
 
     # Cholesterol
-    if patient.get("chol", 0) > 200:
+    if chol_val is not None and chol_val > 200:
         recommendations.append("Reduce fatty food intake and monitor cholesterol levels.")
 
     # Blood Pressure
-    if patient.get("trestbps", 0) > 130:
+    if bp_val is not None and bp_val > 130:
         recommendations.append("Reduce salt intake and manage blood pressure regularly.")
 
-    # Heart Rate
-    if patient.get("thalach", 0) < 60:
-        recommendations.append("Monitor heart rate and consult cardiologist if symptoms persist.")
-
     # ST Depression
-    if patient.get("oldpeak", 0) > 1:
+    if oldpeak_val is not None and oldpeak_val > 1:
         recommendations.append("Possible cardiac stress detected. Avoid heavy exertion.")
-
-    # Blocked vessels
-    if patient.get("ca", 0) > 1:
-        recommendations.append("Blocked vessels detected. Immediate cardiology consultation recommended.")
 
     # FINAL fallback
     if not recommendations:
@@ -1266,30 +1289,25 @@ def generate_recommendation(patient):
 def generate_alerts(patient):
 
     alerts = []
+    chol_val = parse_optional_float(patient.get("chol"))
+    bp_val = parse_optional_float(patient.get("trestbps"))
+    oldpeak_val = parse_optional_float(patient.get("oldpeak"))
 
     # Cholesterol
-    if patient.get("chol", 0) > 200:
+    if chol_val is not None and chol_val > 200:
         alerts.append("⚠️ High Cholesterol detected")
 
     # Blood Pressure
-    if patient.get("trestbps", 0) > 130:
+    if bp_val is not None and bp_val > 130:
         alerts.append("⚠️ Elevated Blood Pressure")
 
-    # Heart Rate
-    if patient.get("thalach", 0) < 60:
-        alerts.append("⚠️ Low Heart Rate")
-
     # ST Depression
-    if patient.get("oldpeak", 0) > 1:
+    if oldpeak_val is not None and oldpeak_val > 1:
         alerts.append("⚠️ Cardiac stress detected")
 
-    # Vessels
-    if patient.get("ca", 0) > 1:
-        alerts.append("⚠️ Multiple blocked vessels")
-
-    # 🔥 Summary Alert
+    # Summary note when multiple heuristic flags are present
     if len(alerts) >= 3:
-        alerts.append("🚨 Multiple risk factors detected. Immediate attention required.")
+        alerts.append("Multiple clinical parameter flags detected. Review the recorded values in clinical context.")
 
     return alerts
 
@@ -1699,7 +1717,17 @@ def diabetes_patient_detail(patient_id):
     else:
         patient["trend"] = "Stable metabolic indicators"
 
-    return render_template("diabetes_patient_detail.html", patient=patient)
+    assistant_bundle = build_patient_clinical_context(
+        "diabetes",
+        patient,
+        model_info=diabetes_model_info,
+    )
+
+    return render_template(
+        "diabetes_patient_detail.html",
+        patient=patient,
+        assistant_context=assistant_bundle["assistant_ui"],
+    )
 
 
 @app.route("/diabetes/delete/<patient_id>", methods=["POST"])
@@ -2082,7 +2110,17 @@ def breast_cancer_patient_detail(patient_id):
     else:
         patient["trend"] = "Consistent with stable benign cytological morphometry"
 
-    return render_template("breast_cancer_patient_detail.html", patient=patient)
+    assistant_bundle = build_patient_clinical_context(
+        "breast_cancer",
+        patient,
+        model_info=breast_cancer_model_info,
+    )
+
+    return render_template(
+        "breast_cancer_patient_detail.html",
+        patient=patient,
+        assistant_context=assistant_bundle["assistant_ui"],
+    )
 
 
 @app.route("/breast_cancer/delete/<patient_id>", methods=["POST"])
@@ -2206,10 +2244,10 @@ def ai_assistant():
     # Get request data
     # --------------------------------------------------------
 
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
 
-    user_message = data.get("message", "").strip()
-    patient_id = data.get("patient_id", "").strip()
+    user_message = str(data.get("message") or "").strip()
+    patient_id = str(data.get("patient_id") or "").strip()
 
     if not user_message:
         return {"error": "Message is required"}, 400
@@ -2220,201 +2258,35 @@ def ai_assistant():
     try:
 
         conn = get_db_connection()
-        patient = None
-        resolved_disease = None
+        try:
+            requested_disease = data.get("disease_type")
+            patient, resolved_disease = resolve_assistant_patient(
+                conn,
+                patient_id,
+                requested_disease=requested_disease,
+            )
+        finally:
+            conn.close()
 
-        # Prioritize table lookup based on disease_type hint or ID prefix
-        requested_disease = (data.get("disease_type") or "").strip().lower()
-
-        search_order = []
-        if requested_disease == "heart" or patient_id.startswith("PID"):
-            search_order = [("heart", "patients"), ("diabetes", "diabetes_patients"), ("breast_cancer", "breast_cancer_patients")]
-        elif requested_disease == "diabetes" or patient_id.startswith("DPID"):
-            search_order = [("diabetes", "diabetes_patients"), ("heart", "patients"), ("breast_cancer", "breast_cancer_patients")]
-        elif requested_disease in ("breast_cancer", "cancer") or patient_id.startswith("BCP"):
-            search_order = [("breast_cancer", "breast_cancer_patients"), ("heart", "patients"), ("diabetes", "diabetes_patients")]
-        else:
-            search_order = [("heart", "patients"), ("diabetes", "diabetes_patients"), ("breast_cancer", "breast_cancer_patients")]
-
-        for dtype, table in search_order:
-            row = conn.execute(f"SELECT * FROM {table} WHERE patient_id = ?", (patient_id,)).fetchone()
-            if row:
-                patient = dict(row)
-                resolved_disease = dtype
-                break
-
-        conn.close()
-
-        if not patient:
+        if not patient or not resolved_disease:
             return {"error": "Patient not found"}, 404
 
         # ----------------------------------------------------
         # Build disease-specific clinical context (De-identified)
         # ----------------------------------------------------
-        probability = safe_float(patient.get("probability"))
+        model_info_map = {
+            "heart": CACHED_MODEL_INFO,
+            "diabetes": diabetes_model_info,
+            "breast_cancer": breast_cancer_model_info,
+        }
+        model_meta = model_info_map.get(resolved_disease)
 
-        if resolved_disease == "heart":
-            sex_text = REVERSE_FEATURE_MAP["sex"].get(
-                patient.get("sex"),
-                str(patient.get("sex"))
-            )
-            cp_text = REVERSE_FEATURE_MAP["cp"].get(
-                patient.get("cp"),
-                str(patient.get("cp"))
-            )
-            fbs_text = REVERSE_FEATURE_MAP["fbs"].get(
-                patient.get("fbs"),
-                str(patient.get("fbs"))
-            )
-            restecg_text = REVERSE_FEATURE_MAP["restecg"].get(
-                patient.get("restecg"),
-                str(patient.get("restecg"))
-            )
-            exang_text = REVERSE_FEATURE_MAP["exang"].get(
-                patient.get("exang"),
-                str(patient.get("exang"))
-            )
-            slope_text = REVERSE_FEATURE_MAP["slope"].get(
-                patient.get("slope"),
-                str(patient.get("slope"))
-            )
-            thal_text = REVERSE_FEATURE_MAP["thal"].get(
-                patient.get("thal"),
-                str(patient.get("thal"))
-            )
-
-            patient["explanation"] = generate_explanation(patient)
-            patient["recommendations"] = generate_recommendation(patient)
-            patient["alerts"] = generate_alerts(patient)
-
-            drivers = []
-            if safe_float(patient.get("chol")) > 200:
-                drivers.append("High Cholesterol (>200 mg/dL)")
-            if safe_float(patient.get("trestbps")) > 130:
-                drivers.append("High Blood Pressure (>130 mmHg)")
-            if safe_float(patient.get("oldpeak")) > 1:
-                drivers.append("Cardiac Stress Indicator (ST depression >1.0)")
-            if safe_float(patient.get("ca")) > 1:
-                drivers.append("Multiple Fluoroscopy Vessels Colored (ca > 1)")
-
-            key_driver = drivers[0] if drivers else "No major rule-based risk factor detected"
-
-            short_context = f"""
-Clinical Module: Cardiovascular Risk Prediction (Logistic Regression)
-Patient Reference: [De-identified] ({patient_id})
-Age: {patient.get('age')} years | Sex: {sex_text}
-Prediction Result: {patient.get('result', 'N/A')}
-Estimated Probability: {probability:.1f}%
-Risk Tier: {patient.get('risk_level', 'N/A')}
-Resting Blood Pressure: {patient.get('trestbps')} mmHg
-Serum Cholesterol: {patient.get('chol')} mg/dL
-Chest Pain Type: {cp_text}
-Fasting Blood Sugar > 120 mg/dl: {fbs_text}
-Resting ECG: {restecg_text}
-Max Heart Rate Achieved: {patient.get('thalach')} bpm
-Exercise-Induced Angina: {exang_text}
-ST Depression (oldpeak): {patient.get('oldpeak')}
-Slope of Peak Exercise ST: {slope_text}
-Major Vessels Colored (ca): {patient.get('ca')}
-Thalassemia: {thal_text}
-Primary Risk Driver: {key_driver}
-Clinical Alerts: {'; '.join(patient.get('alerts', [])) or 'None'}
-Recommended Next Steps: {'; '.join(patient.get('recommendations', [])) or 'Routine monitoring'}
-"""
-
-        elif resolved_disease == "diabetes":
-            glucose = safe_float(patient.get("glucose"))
-            bmi = safe_float(patient.get("bmi"))
-            bp = safe_float(patient.get("blood_pressure"))
-            insulin = safe_float(patient.get("insulin"))
-            skin = safe_float(patient.get("skin_thickness"))
-            dpf = safe_float(patient.get("dpf"))
-            pregnancies = patient.get("pregnancies", 0)
-
-            patient["explanation"] = generate_diabetes_explanation(patient)
-            patient["recommendations"] = generate_diabetes_recommendation(patient)
-            patient["alerts"] = generate_diabetes_alerts(patient)
-
-            drivers = []
-            if glucose >= 140:
-                drivers.append("Elevated Plasma Glucose (>=140 mg/dL)")
-            if bmi >= 28:
-                drivers.append("Elevated Body Mass Index (BMI >=28)")
-            if dpf >= 0.5:
-                drivers.append("Elevated Genetic Pedigree Score (DPF >=0.5)")
-            if bp >= 85:
-                drivers.append("Elevated Diastolic Blood Pressure (>=85 mmHg)")
-
-            key_driver = drivers[0] if drivers else "Metabolic parameters within typical reference ranges"
-
-            short_context = f"""
-Clinical Module: Diabetes Mellitus Risk Prediction (Random Forest)
-Patient Reference: [De-identified] ({patient_id})
-Age: {patient.get('age')} years
-Prediction Result: {patient.get('result', 'N/A')}
-Estimated Probability: {probability:.1f}%
-Risk Tier: {patient.get('risk_level', 'N/A')}
-Plasma Glucose (2-hr oral glucose test): {glucose} mg/dL
-Body Mass Index (BMI): {bmi} kg/m²
-Diastolic Blood Pressure: {bp} mmHg
-Serum Insulin: {insulin} mu U/ml
-Triceps Skin Fold Thickness: {skin} mm
-Diabetes Pedigree Function (DPF): {dpf}
-Pregnancies: {pregnancies}
-Primary Risk Driver: {key_driver}
-Clinical Alerts: {'; '.join(patient.get('alerts', [])) or 'None'}
-Recommended Next Steps: {'; '.join(patient.get('recommendations', [])) or 'Routine metabolic monitoring'}
-"""
-
-        else:  # breast_cancer
-            mean_radius = safe_float(patient.get("mean_radius"))
-            mean_texture = safe_float(patient.get("mean_texture"))
-            mean_perimeter = safe_float(patient.get("mean_perimeter"))
-            mean_area = safe_float(patient.get("mean_area"))
-            mean_concavity = safe_float(patient.get("mean_concavity"))
-            mean_concave_points = safe_float(patient.get("mean_concave_points"))
-            worst_radius = safe_float(patient.get("worst_radius"))
-            worst_texture = safe_float(patient.get("worst_texture"))
-            worst_perimeter = safe_float(patient.get("worst_perimeter"))
-            worst_area = safe_float(patient.get("worst_area"))
-            worst_concavity = safe_float(patient.get("worst_concavity"))
-            worst_concave_points = safe_float(patient.get("worst_concave_points"))
-
-            patient["explanation"] = generate_breast_cancer_explanation(patient)
-            patient["recommendations"] = generate_breast_cancer_recommendations(patient)
-            patient["alerts"] = generate_breast_cancer_alerts(patient)
-
-            drivers = []
-            if mean_concave_points >= 0.05:
-                drivers.append("Nuclear Contour Indentation (Concave Points >=0.05)")
-            if mean_concavity >= 0.10:
-                drivers.append("Nuclear Infolding Severity (Concavity >=0.10)")
-            if mean_area >= 700.0:
-                drivers.append("Nuclear Area Hypertrophy (>=700 µm²)")
-            if mean_radius >= 15.0:
-                drivers.append("Nuclear Radius Pleomorphism (>=15.0 µm)")
-            if mean_texture >= 20.0:
-                drivers.append("Chromatin Texture Heterogeneity (>=20.0)")
-
-            key_driver = drivers[0] if drivers else "Nuclear morphometric measurements within benign baseline"
-
-            short_context = f"""
-Clinical Module: Breast Cytology Malignancy Prediction (Support Vector Machine / RBF Kernel)
-Patient Reference: [De-identified] ({patient_id})
-Age: {patient.get('age', 'N/A')} years
-Prediction Result: {patient.get('result', 'N/A')}
-Estimated Probability: {probability:.1f}%
-Risk Tier: {patient.get('risk_level', 'N/A')}
-Nuclear Mean Radius: {mean_radius} µm (Worst: {worst_radius} µm)
-Nuclear Mean Texture: {mean_texture} (Worst: {worst_texture})
-Nuclear Mean Perimeter: {mean_perimeter} mm (Worst: {worst_perimeter} mm)
-Nuclear Mean Area: {mean_area} µm² (Worst: {worst_area} µm²)
-Nuclear Mean Concavity: {mean_concavity} (Worst: {worst_concavity})
-Nuclear Mean Concave Points: {mean_concave_points} (Worst: {worst_concave_points})
-Primary Risk Driver: {key_driver}
-Clinical Alerts: {'; '.join(patient.get('alerts', [])) or 'None'}
-Recommended Next Steps: {'; '.join(patient.get('recommendations', [])) or 'Routine cytological follow-up'}
-"""
+        context_meta = build_patient_clinical_context(
+            resolved_disease,
+            patient,
+            reverse_feature_map=REVERSE_FEATURE_MAP if resolved_disease == "heart" else None,
+            model_info=model_meta,
+        )
 
         # ----------------------------------------------------
         # AI Assistant Client Validation
@@ -2424,35 +2296,17 @@ Recommended Next Steps: {'; '.join(patient.get('recommendations', [])) or 'Routi
                 "reply": "AI Clinical Assistant is currently unavailable (GEMINI_API_KEY environment variable is not configured on this server)."
             }, 503
 
-        module_label = {
-            "heart": "Cardiovascular Disease",
-            "diabetes": "Diabetes Mellitus",
-            "breast_cancer": "Breast Cytology (WDBC)"
-        }.get(resolved_disease, "Clinical AI")
-
-        system_instruction = f"""You are an expert Clinical AI Assistant inside a Multi-Disease Clinical AI Prediction Platform, currently supporting the {module_label} module.
-
-Your purpose is to explain statistical model inferences, risk levels, and clinical parameters to healthcare providers and authorized clinical staff.
-
-Guidelines:
-1. Answer the user's question directly, clearly, and concisely (typically 3-5 complete sentences or bullet points).
-2. Rely strictly on the provided de-identified patient data and clinical parameters.
-3. Explain medical concepts, abbreviations, and risk drivers in accessible clinical context.
-4. Maintain a professional, objective clinical decision-support tone.
-5. Strictly adhere to clinical safety boundaries:
-   - Do NOT provide an official diagnosis or state that the patient definitively has or does not have the condition.
-   - Do NOT prescribe medications, specific dosages, or therapeutic regimens.
-   - Do NOT invent or infer unrecorded patient parameters.
-   - Emphasize that all model outputs are statistical probabilities designed to augment clinical judgment.
-6. Provide a complete answer without trailing off mid-sentence.
-"""
-
-        user_prompt = f"""Patient Clinical Record:
-{short_context.strip()}
-
-User Question:
-{user_message}
-"""
+        system_instruction = build_assistant_system_instruction(
+            resolved_disease,
+            patient,
+            context_meta,
+        )
+        history_text = format_conversation_history(data.get("history"))
+        user_prompt = build_assistant_user_prompt(
+            context_meta["context_text"],
+            user_message,
+            history_text=history_text,
+        )
 
         # Cascading fallback model cascade for optimal reliability
         fallback_models = [
@@ -2507,7 +2361,10 @@ User Question:
 
         if reply:
             return {
-                "reply": reply
+                "reply": reply,
+                "disease_type": resolved_disease,
+                "risk_level": context_meta["assistant_ui"]["risk_level"],
+                "probability": context_meta["assistant_ui"]["probability_display"],
             }
 
         print(f"All Gemini models exhausted. Final error: {last_error}")

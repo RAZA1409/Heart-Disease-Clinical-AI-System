@@ -5,7 +5,7 @@ Verifies:
 2. Heart Disease patient ID collision protection (format PID + 14 digits + 8 uppercase hex entropy, uniqueness).
 3. Consistent clinical disclaimers in templates/result.html and Heart Disease PDF reports.
 4. Dynamic positive-class probability extraction in Heart Disease and Diabetes prediction endpoints.
-5. Gemini AI Assistant patient de-identification (PII name omitted, [De-identified] used).
+5. Gemini AI Assistant patient anonymization (PII name and patient_id omitted, [Selected Patient] used).
 6. Heart Disease PDF completeness (all 13 clinical features included with human-readable labels).
 """
 
@@ -399,7 +399,7 @@ class Phase6BConsistencyCorrectionsTest(unittest.TestCase):
     # =========================================================================
 
     def test_09_gemini_ai_assistant_patient_de_identification(self):
-        """Verify the Gemini AI assistant prompt omits real patient name and uses [De-identified] with patient_id."""
+        """Verify the Gemini AI assistant prompt omits real patient name and patient_id, using [Selected Patient] instead."""
         client = self.get_authenticated_session()
 
         # Insert a unique test patient with sensitive real name
@@ -432,21 +432,28 @@ class Phase6BConsistencyCorrectionsTest(unittest.TestCase):
             json_data = res.get_json()
             self.assertEqual(json_data["reply"], "This is a safe mock response from clinical AI.")
 
-            # Inspect the prompt passed to Gemini
+            # Inspect the prompt and system instruction passed to Gemini
             self.assertTrue(mock_gemini.models.generate_content.called)
             call_kwargs = mock_gemini.models.generate_content.call_args[1]
             contents = call_kwargs.get("contents", "")
+            sys_inst = call_kwargs["config"].system_instruction
 
-            # Confirm real name is NOT in contents
+            # Confirm real name AND patient_id are NOT sent to Gemini
             self.assertNotIn(
                 secret_name,
                 contents,
                 f"Real patient name '{secret_name}' was leaked to Gemini API prompt!"
             )
+            self.assertNotIn(
+                unique_pid,
+                contents,
+                f"Internal patient_id '{unique_pid}' was leaked to Gemini API prompt!"
+            )
+            self.assertNotIn(secret_name, sys_inst)
+            self.assertNotIn(unique_pid, sys_inst)
 
-            # Confirm [De-identified] and patient_id ARE present
-            self.assertIn("Patient Reference: [De-identified]", contents)
-            self.assertIn(unique_pid, contents)
+            # Confirm generic [Selected Patient] reference is used
+            self.assertIn("Patient Reference: [Selected Patient]", contents)
 
     # =========================================================================
     # TASK 6: Heart Disease PDF Completeness

@@ -8,7 +8,7 @@ Verifies:
 2. Safe DOM rendering (Zero innerHTML in rendered templates).
 3. Authentication and CSRF security on /ai_assistant endpoint.
 4. Input validation (missing message, missing patient_id, nonexistent patient).
-5. Disease-specific clinical context extraction and patient de-identification.
+5. Disease-specific clinical context extraction and strict patient anonymization (no patient name or ID sent to Gemini).
 6. Cascading model fallback across Gemini models.
 7. Graceful 503 error handling without stack trace leakage when upstream fails.
 8. Safe text extraction when response.text is None.
@@ -158,7 +158,7 @@ class MultiDiseaseChatbotIntegrationTest(unittest.TestCase):
         routes = [
             (f"/patient/{self.heart_pid}", "Cardiovascular AI Assistant", "🫀"),
             (f"/diabetes/patient/{self.diabetes_pid}", "Diabetes AI Assistant", "🩸"),
-            (f"/breast_cancer/patient/{self.cancer_pid}", "Breast Cytology AI Assistant", "🎗️")
+            (f"/breast_cancer/patient/{self.cancer_pid}", "Breast Cancer AI Assistant", "🎗️")
         ]
 
         for url, expected_title, expected_icon in routes:
@@ -276,10 +276,13 @@ class MultiDiseaseChatbotIntegrationTest(unittest.TestCase):
         self.assertTrue(mock_gemini.models.generate_content.called)
         call_kwargs = mock_gemini.models.generate_content.call_args[1]
         contents = call_kwargs.get("contents", "")
+        sys_inst = call_kwargs["config"].system_instruction
 
-        # PII de-identification check
+        # PII & patient_id anonymization check
         self.assertNotIn("Confidential Heart Patient", contents)
-        self.assertIn(f"[De-identified] ({self.heart_pid})", contents)
+        self.assertNotIn(self.heart_pid, contents)
+        self.assertNotIn(self.heart_pid, sys_inst)
+        self.assertIn("Patient Reference: [Selected Patient]", contents)
 
         # Cardiovascular metrics check
         self.assertIn("Cardiovascular Risk Prediction", contents)
@@ -311,10 +314,13 @@ class MultiDiseaseChatbotIntegrationTest(unittest.TestCase):
 
         call_kwargs = mock_gemini.models.generate_content.call_args[1]
         contents = call_kwargs.get("contents", "")
+        sys_inst = call_kwargs["config"].system_instruction
 
-        # PII de-identification check
+        # PII & patient_id anonymization check
         self.assertNotIn("Confidential Diabetes Patient", contents)
-        self.assertIn(f"[De-identified] ({self.diabetes_pid})", contents)
+        self.assertNotIn(self.diabetes_pid, contents)
+        self.assertNotIn(self.diabetes_pid, sys_inst)
+        self.assertIn("Patient Reference: [Selected Patient]", contents)
 
         # Diabetes metrics check
         self.assertIn("Diabetes Mellitus Risk Prediction", contents)
@@ -346,15 +352,19 @@ class MultiDiseaseChatbotIntegrationTest(unittest.TestCase):
 
         call_kwargs = mock_gemini.models.generate_content.call_args[1]
         contents = call_kwargs.get("contents", "")
+        sys_inst = call_kwargs["config"].system_instruction
 
-        # PII de-identification check
+        # PII & patient_id anonymization check
         self.assertNotIn("Confidential Cancer Patient", contents)
-        self.assertIn(f"[De-identified] ({self.cancer_pid})", contents)
+        self.assertNotIn(self.cancer_pid, contents)
+        self.assertNotIn(self.cancer_pid, sys_inst)
+        self.assertIn("Patient Reference: [Selected Patient]", contents)
 
-        # Breast Cancer metrics check
+        # Breast Cancer metrics check (no unsupported physical units)
         self.assertIn("Breast Cytology Malignancy Prediction", contents)
-        self.assertIn("Nuclear Mean Radius: 16.5 µm", contents)
+        self.assertIn("Nuclear Mean Radius: 16.5 (Worst: 20.2)", contents)
         self.assertIn("Nuclear Mean Concave Points: 0.08", contents)
+        self.assertNotIn("µm", contents)
 
     # =========================================================================
     # TEST 7: Cascading Model Fallback on Error
