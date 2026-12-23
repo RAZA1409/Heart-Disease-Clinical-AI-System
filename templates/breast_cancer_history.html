@@ -131,6 +131,7 @@
                     <td class="no-print">
                         <div class="table-actions">
                             <a href="{{ url_for('breast_cancer_patient_detail', patient_id=p.patient_id) }}" class="btn btn-secondary btn-sm" aria-label="View breast cytology patient {{ p.patient_id }}">View</a>
+                            <a href="{{ url_for('shap_patient_view', disease_type='breast_cancer', patient_id=p.patient_id) }}" class="btn btn-lavender btn-sm" aria-label="View SHAP explanation for {{ p.patient_id }}">SHAP</a>
                             <form method="POST" action="{{ url_for('breast_cancer_delete', patient_id=p.patient_id) }}" style="margin:0;" data-confirm-delete="Are you sure you want to permanently delete breast cytology record {{ p.patient_id }}?">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-danger-outline btn-sm" aria-label="Delete breast cytology patient {{ p.patient_id }}">Delete</button>

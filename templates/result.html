@@ -131,10 +131,21 @@
         <div class="actions-group no-print">
             <a href="{{ url_for('predict_page') }}" class="btn btn-primary">+ New Assessment</a>
             <a href="{{ url_for('patient_detail', patient_id=patient_id) }}" class="btn btn-lavender">View Detailed Report</a>
+            {% if xai_explanation and xai_explanation.available %}
+                <a href="{{ url_for('shap_patient_view', disease_type='heart', patient_id=patient_id) }}" class="btn btn-secondary">SHAP Explanation</a>
+            {% endif %}
             <button type="button" onclick="window.print()" class="btn btn-secondary btn-print">Print Summary</button>
             <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Dashboard</a>
             <a href="{{ url_for('history') }}" class="btn btn-secondary">History</a>
         </div>
     </div>
+
+    {% if xai_explanation is defined or xai_error is defined %}
+        <div class="xai-result-preview">
+            {% set xai_compact_mode = true %}
+            {% set xai_dom_id = 'heartResultXai' %}
+            {% include 'partials/shap_patient_panel.html' %}
+        </div>
+    {% endif %}
 </div>
 {% endblock %}

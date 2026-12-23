@@ -1,0 +1,119 @@
+{# ==============================================================================
+   REUSABLE GLOBAL SHAP SUMMARY PANEL FOR ANALYTICS PAGES
+   Shows model-level Mean |SHAP| feature importance separately from individual
+   patient explanations. Safe DOM / Jinja rendering only (XSS-hardened).
+   ============================================================================== #}
+
+{% set g_uid = global_shap_canvas_id | default('globalShapBarChart') %}
+
+<section class="panel-box xai-global-panel" aria-label="Global SHAP Model Explainability">
+    <div class="panel-header xai-panel-header">
+        <div>
+            <span class="xai-eyebrow">Global Explainability (SHAP Cohort Summary)</span>
+            <h3 class="xai-heading">Global SHAP Feature Importance &mdash; {{ global_shap.model_name if global_shap else disease_name }}</h3>
+        </div>
+        {% if global_shap and global_shap.features %}
+            <div class="xai-header-actions no-print">
+                <span class="badge badge-lavender">{{ global_shap.explainer_name }}</span>
+                <a href="{{ url_for('shap_global_summary_png', disease_type=disease_type) }}" class="btn btn-secondary btn-sm" target="_blank" rel="noopener">Open Cohort Plot</a>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if not global_shap or not global_shap.features %}
+        <div class="disclaimer-banner" role="status">
+            <span class="protocol-banner-icon" aria-hidden="true">&#x2139;&#xFE0F;</span>
+            <div>
+                <strong>Global SHAP Summary Unavailable:</strong>
+                Training-cohort SHAP summary artifacts are currently unavailable for this module. Other analytics telemetry remains unaffected.
+            </div>
+        </div>
+    {% else %}
+        <div class="xai-global-grid">
+            <div class="xai-chart-card">
+                <div class="xai-chart-head">
+                    <h4>Mean |SHAP| Global Importance (Top {{ [global_shap.features | length, 10] | min }} Features)</h4>
+                    <p>Computed across {{ global_shap.sample_count }} training-cohort records ({{ global_shap.output_unit_label }}). Unlike individual patient Waterfall charts, this reflects average cohort impact.</p>
+                </div>
+                <div class="xai-chart-canvas-wrap">
+                    <canvas id="{{ g_uid }}" aria-label="Global SHAP Mean Importance Chart"></canvas>
+                </div>
+            </div>
+
+            <div class="xai-chart-card">
+                <div class="xai-chart-head">
+                    <h4>Global Summary &amp; Cohort Impact Plot</h4>
+                    <p>Blue points indicate lower feature values; red points indicate higher feature values relative to cohort.</p>
+                </div>
+                <div class="xai-static-plot-wrap">
+                    <img
+                        src="{{ url_for('shap_global_summary_png', disease_type=disease_type) }}"
+                        alt="Global SHAP feature importance and cohort impact distribution for {{ global_shap.disease_label }}"
+                        class="xai-plot-img"
+                        loading="lazy">
+                </div>
+            </div>
+        </div>
+
+        <script>
+        (function () {
+            if (typeof Chart === "undefined") {
+                return;
+            }
+            var summary = {{ global_shap | tojson }};
+            var canvas = document.getElementById({{ g_uid | tojson }});
+            if (!canvas || !summary.features || summary.features.length === 0) {
+                return;
+            }
+            var topFeatures = summary.features.slice(0, 10);
+            var labels = topFeatures.map(function (f) { return f.display_name; });
+            var values = topFeatures.map(function (f) { return f.mean_abs_shap; });
+
+            new Chart(canvas.getContext("2d"), {
+                type: "bar",
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: "Mean |SHAP|",
+                        data: values,
+                        backgroundColor: "#5B7FA6",
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: "#FFFFFF",
+                            titleColor: "#1F293D",
+                            bodyColor: "#43526B",
+                            borderColor: "#D5DFEB",
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function (ctx) {
+                                    return " Mean |SHAP|: " + Number(ctx.raw).toFixed(4);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: { display: true, text: "Mean |SHAP Value| (" + (summary.output_unit_label || "Model Output") + ")", color: "#43526B", font: { size: 11 } },
+                            grid: { color: "#E3EBF5" },
+                            ticks: { color: "#43526B", font: { size: 11 } }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: "#1F293D", font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        })();
+        </script>
+    {% endif %}
+</section>

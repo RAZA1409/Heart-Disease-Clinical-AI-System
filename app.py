@@ -9,11 +9,12 @@ import os
 import datetime
 import math
 import webbrowser
+import re
 import sqlite3
 import secrets
 from google import genai
 from google.genai import types
-from flask import Flask, render_template, request, session, redirect, url_for, jsonify, flash
+from flask import Flask, Response, render_template, request, session, redirect, url_for, jsonify, flash
 from werkzeug.security import check_password_hash, generate_password_hash
 from database import get_db_connection, init_db
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
@@ -35,6 +36,15 @@ from clinical_assistant import (
     build_assistant_user_prompt,
     format_conversation_history,
     parse_optional_float,
+)
+from xai import (
+    XAI_CLINICAL_DISCLAIMER,
+    XAIError,
+    XAIValidationError,
+    explain_patient_record,
+    get_global_shap_summary,
+    render_global_summary_png,
+    render_waterfall_png,
 )
 # from openai import OpenAI
 
@@ -299,6 +309,137 @@ def _parse_whole_int(raw_value, field_label):
     if not math.isfinite(numeric) or not numeric.is_integer():
         raise ValueError(f"{field_label} must be a whole integer.")
     return int(numeric)
+
+
+_XAI_VALID_DISEASES = ("heart", "diabetes", "breast_cancer")
+_XAI_PATIENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+_XAI_VIEW_META = {
+    "heart": {
+        "module_label": "Cardiovascular Disease",
+        "module_badge": "Cardiovascular Module",
+        "module_icon": "heart",
+        "detail_endpoint": "patient_detail",
+        "analytics_endpoint": "heart_analytics",
+        "history_endpoint": "history",
+    },
+    "diabetes": {
+        "module_label": "Diabetes Mellitus",
+        "module_badge": "Metabolic Module",
+        "module_icon": "droplet",
+        "detail_endpoint": "diabetes_patient_detail",
+        "analytics_endpoint": "diabetes_analytics",
+        "history_endpoint": "diabetes_history",
+    },
+    "breast_cancer": {
+        "module_label": "Breast Cytology (WDBC)",
+        "module_badge": "Oncology Cytology Module",
+        "module_icon": "cytology",
+        "detail_endpoint": "breast_cancer_patient_detail",
+        "analytics_endpoint": "breast_cancer_analytics",
+        "history_endpoint": "breast_cancer_history",
+    },
+}
+
+
+def _resolve_xai_explanation_safe(disease_type, patient_row):
+    """Generate/fetch SHAP explanation without altering or failing the core prediction."""
+    try:
+        return explain_patient_record(disease_type, patient_row), None
+    except Exception as exc:
+        print(f"XAI explanation unavailable for {disease_type}: {exc}")
+        return (
+            None,
+            "SHAP explanation is temporarily unavailable for this assessment; prediction output remains unchanged.",
+        )
+
+
+def _resolve_global_shap_safe(disease_type):
+    """Fetch global cohort SHAP summary safely without failing analytics pages."""
+    try:
+        return get_global_shap_summary(disease_type)
+    except Exception as exc:
+        print(f"Global SHAP summary unavailable for {disease_type}: {exc}")
+        return None
+
+
+def _validate_xai_disease_and_id(disease_type, patient_id):
+    norm = str(disease_type or "").strip().lower()
+    pid = str(patient_id or "").strip()
+    if norm not in _XAI_VALID_DISEASES:
+        return None, None
+    if not pid or not _XAI_PATIENT_ID_RE.fullmatch(pid):
+        return norm, None
+    return norm, pid
+
+
+def _fetch_authorized_xai_patient(disease_type, patient_id):
+    conn = get_db_connection()
+    try:
+        patient, resolved = resolve_assistant_patient(
+            conn,
+            patient_id,
+            requested_disease=disease_type,
+        )
+    finally:
+        conn.close()
+    if not patient or resolved != disease_type:
+        return None
+    patient["timestamp"] = format_db_timestamp(patient.get("timestamp"))
+    return patient
+
+
+def _append_shap_pdf_section(elements, styles, disease_type, patient_row, accent_hex):
+    """Append compact Top-5 SHAP Feature Contribution breakdown + disclaimer to PDF reports."""
+    explanation, _ = _resolve_xai_explanation_safe(disease_type, patient_row)
+    if not explanation or not explanation.get("available"):
+        return
+
+    sec_style = ParagraphStyle(
+        f"XaiPdfSec_{disease_type}",
+        parent=styles["Heading2"],
+        fontSize=11,
+        leading=14,
+        textColor=colors.HexColor(accent_hex),
+        spaceBefore=12,
+        spaceAfter=4,
+    )
+    note_style = ParagraphStyle(
+        f"XaiPdfNote_{disease_type}",
+        parent=styles["Normal"],
+        fontSize=8,
+        leading=10.5,
+        textColor=colors.HexColor("#475569"),
+        spaceAfter=6,
+    )
+    elements.append(Spacer(1, 10))
+    elements.append(Paragraph(f"EXPLAINABLE AI (SHAP) SUMMARY — {explanation['explainer_name']}", sec_style))
+    elements.append(Paragraph(XAI_CLINICAL_DISCLAIMER, note_style))
+
+    rows = [["Top Feature", "Recorded Value", "SHAP Contribution", "Model Output Effect"]]
+    for item in explanation.get("top_features", [])[:5]:
+        sign = "+" if item["shap_value"] >= 0 else ""
+        effect = "Increases Risk Output" if item["direction"] == "increases" else (
+            "Decreases Risk Output" if item["direction"] == "decreases" else "Neutral"
+        )
+        rows.append([
+            item["display_name"],
+            item["formatted_value"],
+            f"{sign}{item['shap_value']:.4f}",
+            effect,
+        ])
+
+    shap_table = Table(rows, colWidths=[150, 110, 95, 115])
+    shap_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(accent_hex)),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+    ]))
+    elements.append(shap_table)
 
 # ------------------------------------------------------------
 # Home
@@ -914,7 +1055,8 @@ def heart_analytics():
             "avg_age": avg_age,
             "recent_patients": recent_patients
         },
-        "model_performance": model_performance
+        "model_performance": model_performance,
+        "global_shap": _resolve_global_shap_safe("heart"),
     }
 
     if request.args.get("format") == "json" or (request.is_json and request.method == "GET"):
@@ -1006,7 +1148,8 @@ def diabetes_analytics():
             "avg_bmi": avg_bmi,
             "recent_patients": recent_patients
         },
-        "model_performance": model_performance
+        "model_performance": model_performance,
+        "global_shap": _resolve_global_shap_safe("diabetes"),
     }
 
     if request.args.get("format") == "json" or (request.is_json and request.method == "GET"):
@@ -1095,7 +1238,8 @@ def breast_cancer_analytics():
             "benign_count": benign_count,
             "recent_patients": recent_patients
         },
-        "model_performance": model_performance
+        "model_performance": model_performance,
+        "global_shap": _resolve_global_shap_safe("breast_cancer"),
     }
 
     if request.args.get("format") == "json" or (request.is_json and request.method == "GET"):
@@ -1211,13 +1355,37 @@ def predict():
         conn.close()
 
 
+    xai_patient_payload = {
+        "patient_id": patient_id,
+        "patient_name": patient_name,
+        "age": age,
+        "sex": sex,
+        "cp": cp,
+        "trestbps": trestbps,
+        "chol": chol,
+        "fbs": fbs,
+        "restecg": restecg,
+        "thalach": thalach,
+        "exang": exang,
+        "oldpeak": oldpeak,
+        "slope": slope,
+        "ca": ca,
+        "thal": thal,
+        "result": "Present" if prediction == 1 else "Absent",
+        "probability": round(probability * 100, 2),
+        "risk_level": risk_level,
+    }
+    xai_explanation, xai_error = _resolve_xai_explanation_safe("heart", xai_patient_payload)
+
     return render_template("result.html",
                            patient_name=patient_name,
                            patient_id=patient_id,
                            probability=round(probability * 100, 2),
                            prediction="Present" if prediction == 1 else "Absent",
                            risk_level=risk_level,
-                           timestamp=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+                           timestamp=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                           xai_explanation=xai_explanation,
+                           xai_error=xai_error)
 
 # ------------------------------------------------------------
 # History
@@ -1364,11 +1532,14 @@ def patient_detail(patient_id):
         reverse_feature_map=REVERSE_FEATURE_MAP,
         model_info=CACHED_MODEL_INFO,
     )
+    xai_explanation, xai_error = _resolve_xai_explanation_safe("heart", patient)
 
     return render_template(
         "patient_detail.html",
         patient=patient,
         assistant_context=assistant_bundle["assistant_ui"],
+        xai_explanation=xai_explanation,
+        xai_error=xai_error,
     )
 
 
@@ -1547,6 +1718,7 @@ def download_report(patient_id):
     ]))
 
     elements.append(table)
+    _append_shap_pdf_section(elements, styles, "heart", patient, "#1e3c4f")
     pdf.build(elements)
     buffer.seek(0)
 
@@ -1736,13 +1908,32 @@ def diabetes_predict():
     finally:
         conn.close()
 
+    xai_patient_payload = {
+        "patient_id": patient_id,
+        "patient_name": patient_name,
+        "age": age,
+        "pregnancies": pregnancies,
+        "glucose": glucose,
+        "blood_pressure": blood_pressure,
+        "skin_thickness": skin_thickness,
+        "insulin": insulin,
+        "bmi": bmi,
+        "dpf": dpf,
+        "result": prediction,
+        "probability": prob_percentage,
+        "risk_level": risk_level,
+    }
+    xai_explanation, xai_error = _resolve_xai_explanation_safe("diabetes", xai_patient_payload)
+
     return render_template(
         "diabetes_result.html",
         patient_name=patient_name,
         patient_id=patient_id,
         probability=prob_percentage,
         prediction=prediction,
-        risk_level=risk_level
+        risk_level=risk_level,
+        xai_explanation=xai_explanation,
+        xai_error=xai_error,
     )
 
 
@@ -1876,11 +2067,14 @@ def diabetes_patient_detail(patient_id):
         patient,
         model_info=diabetes_model_info,
     )
+    xai_explanation, xai_error = _resolve_xai_explanation_safe("diabetes", patient)
 
     return render_template(
         "diabetes_patient_detail.html",
         patient=patient,
         assistant_context=assistant_bundle["assistant_ui"],
+        xai_explanation=xai_explanation,
+        xai_error=xai_error,
     )
 
 
@@ -1977,6 +2171,7 @@ def diabetes_download_report(patient_id):
     ]))
 
     elements.append(table)
+    _append_shap_pdf_section(elements, styles, "diabetes", patient, "#0284c7")
     pdf.build(elements)
     buffer.seek(0)
 
@@ -2133,13 +2328,26 @@ def breast_cancer_predict():
     finally:
         conn.close()
 
+    xai_patient_payload = dict(feature_values)
+    xai_patient_payload.update({
+        "patient_id": patient_id,
+        "patient_name": patient_name,
+        "age": age,
+        "result": prediction,
+        "probability": prob_percentage,
+        "risk_level": risk_level,
+    })
+    xai_explanation, xai_error = _resolve_xai_explanation_safe("breast_cancer", xai_patient_payload)
+
     return render_template(
         "breast_cancer_result.html",
         patient_name=patient_name,
         patient_id=patient_id,
         probability=prob_percentage,
         prediction=prediction,
-        risk_level=risk_level
+        risk_level=risk_level,
+        xai_explanation=xai_explanation,
+        xai_error=xai_error,
     )
 
 
@@ -2289,11 +2497,14 @@ def breast_cancer_patient_detail(patient_id):
         patient,
         model_info=breast_cancer_model_info,
     )
+    xai_explanation, xai_error = _resolve_xai_explanation_safe("breast_cancer", patient)
 
     return render_template(
         "breast_cancer_patient_detail.html",
         patient=patient,
         assistant_context=assistant_bundle["assistant_ui"],
+        xai_explanation=xai_explanation,
+        xai_error=xai_error,
     )
 
 
@@ -2395,6 +2606,7 @@ def breast_cancer_download_report(patient_id):
     ]))
 
     elements.append(table)
+    _append_shap_pdf_section(elements, styles, "breast_cancer", patient, "#ec4899")
     pdf.build(elements)
     buffer.seek(0)
 
@@ -2405,6 +2617,140 @@ def breast_cancer_download_report(patient_id):
         mimetype='application/pdf'
     )
 
+
+
+# ------------------------------------------------------------
+# 🔍 EXPLAINABLE AI (SHAP) ENDPOINTS
+# ------------------------------------------------------------
+
+@app.route("/xai/<disease_type>/<patient_id>")
+def shap_patient_view(disease_type, patient_id):
+    want_json = request.args.get("format") == "json" or request.is_json
+    if "user" not in session:
+        if want_json:
+            return {"error": "Unauthorized"}, 401
+        return redirect(url_for("login"))
+
+    norm_disease, valid_pid = _validate_xai_disease_and_id(disease_type, patient_id)
+    if norm_disease is None:
+        return ({"error": "Unsupported clinical module"}, 404) if want_json else ("Unsupported clinical module", 404)
+    if valid_pid is None:
+        return ({"error": "Invalid patient identifier"}, 400) if want_json else ("Invalid patient identifier", 400)
+
+    patient = _fetch_authorized_xai_patient(norm_disease, valid_pid)
+    if not patient:
+        return ({"error": "Patient assessment record not found"}, 404) if want_json else ("Patient assessment record not found", 404)
+
+    xai_explanation, xai_error = _resolve_xai_explanation_safe(norm_disease, patient)
+
+    if want_json:
+        if not xai_explanation:
+            return {
+                "available": False,
+                "disease_type": norm_disease,
+                "patient_id": valid_pid,
+                "prediction": {
+                    "result": patient.get("result"),
+                    "probability": patient.get("probability"),
+                    "risk_level": patient.get("risk_level"),
+                },
+                "error": xai_error or "SHAP explanation unavailable",
+            }, 503
+        return jsonify(xai_explanation)
+
+    meta = _XAI_VIEW_META[norm_disease]
+    return render_template(
+        "shap_explanation.html",
+        disease_type=norm_disease,
+        module_label=meta["module_label"],
+        module_badge=meta["module_badge"],
+        module_icon=meta["module_icon"],
+        patient=patient,
+        xai_explanation=xai_explanation,
+        xai_error=xai_error,
+        back_to_detail_url=url_for(meta["detail_endpoint"], patient_id=valid_pid),
+        analytics_url=url_for(meta["analytics_endpoint"]),
+        history_url=url_for(meta["history_endpoint"]),
+    )
+
+
+@app.route("/xai/<disease_type>/<patient_id>/waterfall.png")
+def shap_waterfall_png(disease_type, patient_id):
+    if "user" not in session:
+        return {"error": "Unauthorized"}, 401
+
+    norm_disease, valid_pid = _validate_xai_disease_and_id(disease_type, patient_id)
+    if norm_disease is None:
+        return {"error": "Unsupported clinical module"}, 404
+    if valid_pid is None:
+        return {"error": "Invalid patient identifier"}, 400
+
+    patient = _fetch_authorized_xai_patient(norm_disease, valid_pid)
+    if not patient:
+        return {"error": "Patient assessment record not found"}, 404
+
+    explanation, xai_error = _resolve_xai_explanation_safe(norm_disease, patient)
+    if not explanation:
+        return {"error": xai_error or "SHAP waterfall plot unavailable"}, 503
+
+    try:
+        png_bytes = render_waterfall_png(explanation)
+    except Exception as exc:
+        print(f"SHAP waterfall plot render failed: {exc}")
+        return {"error": "Unable to render SHAP waterfall plot"}, 503
+
+    return Response(
+        png_bytes,
+        mimetype="image/png",
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@app.route("/xai/global/<disease_type>")
+def shap_global_view(disease_type):
+    want_json = request.args.get("format") == "json" or request.is_json
+    if "user" not in session:
+        if want_json:
+            return {"error": "Unauthorized"}, 401
+        return redirect(url_for("login"))
+
+    norm_disease = str(disease_type or "").strip().lower()
+    if norm_disease not in _XAI_VALID_DISEASES:
+        return ({"error": "Unsupported clinical module"}, 404) if want_json else ("Unsupported clinical module", 404)
+
+    if want_json:
+        summary = _resolve_global_shap_safe(norm_disease)
+        if not summary:
+            return {"available": False, "disease_type": norm_disease, "error": "Global SHAP summary unavailable"}, 503
+        return jsonify({"available": True, **summary})
+
+    return redirect(url_for(_XAI_VIEW_META[norm_disease]["analytics_endpoint"]))
+
+
+@app.route("/xai/global/<disease_type>/summary.png")
+def shap_global_summary_png(disease_type):
+    if "user" not in session:
+        return {"error": "Unauthorized"}, 401
+
+    norm_disease = str(disease_type or "").strip().lower()
+    if norm_disease not in _XAI_VALID_DISEASES:
+        return {"error": "Unsupported clinical module"}, 404
+
+    summary = _resolve_global_shap_safe(norm_disease)
+    if not summary:
+        return {"error": "Global SHAP summary plot unavailable"}, 503
+
+    try:
+        png_bytes = render_global_summary_png(summary)
+    except Exception as exc:
+        print(f"Global SHAP plot render failed: {exc}")
+        return {"error": "Unable to render global SHAP plot"}, 503
+
+    return Response(
+        png_bytes,
+        mimetype="image/png",
+        headers={"Cache-Control": "private, max-age=300"},
+    )
 
 
 # ------------------------------------------------------------

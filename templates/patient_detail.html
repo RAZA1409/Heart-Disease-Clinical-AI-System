@@ -248,6 +248,12 @@
     </div>
 </div>
 
+{% if xai_explanation is defined or xai_error is defined %}
+    {% set xai_compact_mode = false %}
+    {% set xai_dom_id = 'heartDetailXai' %}
+    {% include 'partials/shap_patient_panel.html' %}
+{% endif %}
+
 {# Reusable Clinical AI Chatbot Component
    Safe DOM Methods contract for XSS remediation:
    document.createTextNode

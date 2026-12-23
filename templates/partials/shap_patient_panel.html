@@ -1,0 +1,350 @@
+{# ==============================================================================
+   REUSABLE INDIVIDUAL SHAP EXPLANATION PANEL
+   Safe Jinja autoescaping + Chart.js canvas + print/offline proportional bars.
+   Strict security compliance: XSS-hardened declarative template only.
+   ============================================================================== #}
+
+{% set xai_compact = xai_compact_mode | default(false) %}
+{% set xai_uid = xai_dom_id | default('xaiPanel') %}
+
+<section id="shap-explanation" class="panel-box xai-section" aria-label="Explainable AI SHAP Analysis">
+    <div class="panel-header xai-panel-header">
+        <div>
+            <span class="xai-eyebrow">Explainable AI (SHAP)</span>
+            <h3 class="xai-heading">Why the Model Produced This Prediction</h3>
+        </div>
+        {% if xai_explanation and xai_explanation.available %}
+            <div class="xai-header-actions no-print">
+                {% if not xai_is_dedicated_page | default(false) and xai_explanation.patient_id %}
+                    <a href="{{ url_for('shap_patient_view', disease_type=xai_explanation.disease_type, patient_id=xai_explanation.patient_id) }}" class="btn btn-lavender btn-sm">Full SHAP View</a>
+                {% endif %}
+                {% if xai_explanation.patient_id %}
+                    <a href="{{ url_for('shap_waterfall_png', disease_type=xai_explanation.disease_type, patient_id=xai_explanation.patient_id) }}" class="btn btn-secondary btn-sm" target="_blank" rel="noopener">Waterfall Image</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    {% if not xai_explanation or not xai_explanation.available %}
+        <div class="disclaimer-banner" role="status">
+            <span class="protocol-banner-icon" aria-hidden="true">&#x2139;&#xFE0F;</span>
+            <div>
+                <strong>Explainability Status:</strong>
+                {{ xai_error or 'SHAP feature-attribution breakdown is temporarily unavailable for this assessment. The clinical model prediction and statistical risk tier remain unchanged.' }}
+            </div>
+        </div>
+    {% else %}
+        <div class="disclaimer-banner xai-clinical-disclaimer">
+            <span class="protocol-banner-icon" aria-hidden="true">&#x1F6E1;&#xFE0F;</span>
+            <div>
+                <strong>Clinical Explainability Notice:</strong>
+                {{ xai_explanation.clinical_disclaimer }}
+            </div>
+        </div>
+
+        <p class="xai-narrative">{{ xai_explanation.narrative_summary }}</p>
+
+        <div class="xai-kpi-strip">
+            <div class="xai-kpi-item">
+                <span class="xai-kpi-label">Explainer Engine</span>
+                <span class="xai-kpi-val">{{ xai_explanation.explainer_name }}</span>
+            </div>
+            <div class="xai-kpi-item">
+                <span class="xai-kpi-label">Baseline Output E[f(x)]</span>
+                <span class="xai-kpi-val cell-mono">{{ '%.4f' | format(xai_explanation.base_value) }}</span>
+                <span class="xai-kpi-sub">{{ xai_explanation.output_unit_label }}</span>
+            </div>
+            <div class="xai-kpi-item">
+                <span class="xai-kpi-label">Patient Model Output f(x)</span>
+                <span class="xai-kpi-val cell-mono">{{ '%.4f' | format(xai_explanation.model_output) }}</span>
+                <span class="xai-kpi-sub">{{ xai_explanation.predicted_probability }}% ({{ xai_explanation.risk_level }})</span>
+            </div>
+            <div class="xai-kpi-item">
+                <span class="xai-kpi-label">Predicted Class</span>
+                <span class="xai-kpi-val">{{ xai_explanation.predicted_label }}</span>
+                <span class="xai-kpi-sub">{{ xai_explanation.feature_count }} model inputs evaluated</span>
+            </div>
+        </div>
+
+        <div class="xai-top5-block">
+            <div class="xai-block-title">Top 5 Most Influential Features for This Prediction</div>
+            <div class="xai-chip-grid">
+                {% for feat in xai_explanation.top_features %}
+                    <div class="xai-driver-chip {% if feat.direction == 'increases' %}is-pos{% elif feat.direction == 'decreases' %}is-neg{% else %}is-neutral{% endif %}">
+                        <span class="xai-chip-rank">#{{ feat.rank }}</span>
+                        <div class="xai-chip-copy">
+                            <span class="xai-chip-name">{{ feat.display_name }}</span>
+                            <span class="xai-chip-meta">Value: {{ feat.formatted_value }}</span>
+                        </div>
+                        <span class="xai-chip-val cell-mono">
+                            {% if feat.shap_value >= 0 %}+{% endif %}{{ '%.4f' | format(feat.shap_value) }}
+                        </span>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="xai-direction-split">
+            <div class="xai-dir-card is-pos">
+                <h4>Contributing Towards Risk / Positive Class (+)</h4>
+                {% if xai_explanation.positive_contributors %}
+                    <ul class="xai-dir-list">
+                        {% for item in xai_explanation.positive_contributors[:5] %}
+                            <li>
+                                <span><strong>{{ item.display_name }}</strong> ({{ item.formatted_value }})</span>
+                                <span class="xai-delta-pos cell-mono">+{{ '%.4f' | format(item.shap_value) }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="xai-empty-note">No features exerted a notable positive push above baseline for this case.</p>
+                {% endif %}
+            </div>
+
+            <div class="xai-dir-card is-neg">
+                <h4>Contributing Away / Protective Offset (-)</h4>
+                {% if xai_explanation.negative_contributors %}
+                    <ul class="xai-dir-list">
+                        {% for item in xai_explanation.negative_contributors[:5] %}
+                            <li>
+                                <span><strong>{{ item.display_name }}</strong> ({{ item.formatted_value }})</span>
+                                <span class="xai-delta-neg cell-mono">{{ '%.4f' | format(item.shap_value) }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="xai-empty-note">No features exerted a notable protective offset below baseline for this case.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if xai_compact %}
+            {% if xai_explanation.patient_id %}
+                <details class="clinical-disclosure" open>
+                    <summary class="clinical-disclosure-summary">
+                        <span class="disclosure-title">SHAP Waterfall Preview &amp; Contribution Highlights</span>
+                        <span class="disclosure-meta">
+                            <span class="disclosure-hint">Waterfall &amp; Top Drivers</span>
+                            <span class="disclosure-chevron" aria-hidden="true">&#x25BE;</span>
+                        </span>
+                    </summary>
+                    <div class="clinical-disclosure-body">
+                        <div class="xai-static-plot-wrap">
+                            <img
+                                src="{{ url_for('shap_waterfall_png', disease_type=xai_explanation.disease_type, patient_id=xai_explanation.patient_id) }}"
+                                alt="SHAP Waterfall plot for patient {{ xai_explanation.patient_id }}"
+                                class="xai-plot-img">
+                        </div>
+                    </div>
+                </details>
+            {% endif %}
+        {% else %}
+            <div class="xai-charts-grid">
+                <div class="xai-chart-card">
+                    <div class="xai-chart-head">
+                        <h4>SHAP Waterfall Progression</h4>
+                        <p>Cumulative shift from baseline E[f(x)] = {{ '%.3f' | format(xai_explanation.base_value) }} to patient output f(x) = {{ '%.3f' | format(xai_explanation.model_output) }}</p>
+                    </div>
+                    <div class="xai-chart-canvas-wrap">
+                        <canvas id="{{ xai_uid }}_waterfallChart" aria-label="SHAP Waterfall Chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="xai-chart-card">
+                    <div class="xai-chart-head">
+                        <h4>Feature Contribution Impact</h4>
+                        <p>Signed SHAP impact distinguishing increased (+) vs. decreased (-) model output</p>
+                    </div>
+                    <div class="xai-chart-canvas-wrap">
+                        <canvas id="{{ xai_uid }}_contribChart" aria-label="SHAP Feature Contribution Chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="xai-guide-box">
+                <h4>How to Interpret This SHAP Analysis</h4>
+                <p>
+                    <strong>Baseline E[f(x)]</strong> represents the average model output across the representative training cohort.
+                    <strong>Red (+)</strong> bars push the prediction output higher towards the positive class (higher estimated risk), while
+                    <strong>Green (-)</strong> bars pull the prediction output lower away from the positive class.
+                    {{ xai_explanation.preprocessing_note }}
+                </p>
+            </div>
+
+            <div class="xai-table-wrap">
+                <div class="xai-block-title">Feature Contribution Table ({{ xai_explanation.feature_count }} Features)</div>
+                {% set max_abs_contrib = xai_explanation.contributions[0].abs_shap if xai_explanation.contributions and xai_explanation.contributions[0].abs_shap > 0 else 1.0 %}
+                <div class="table-container">
+                    <table class="clinical-table clinical-table-compact xai-contrib-table">
+                        <thead>
+                            <tr>
+                                <th>Feature</th>
+                                <th>Patient Value</th>
+                                <th>SHAP Contribution</th>
+                                <th>Direction</th>
+                                <th class="no-print">Relative Magnitude</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in xai_explanation.contributions %}
+                                <tr>
+                                    <td class="cell-strong">{{ row.display_name }}</td>
+                                    <td>
+                                        <span>{{ row.formatted_value }}</span>
+                                        {% if row.value_note %}
+                                            <div class="xai-value-note">{{ row.value_note }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td class="cell-mono {% if row.direction == 'increases' %}xai-delta-pos{% elif row.direction == 'decreases' %}xai-delta-neg{% endif %}">
+                                        {% if row.shap_value >= 0 %}+{% endif %}{{ '%.4f' | format(row.shap_value) }}
+                                    </td>
+                                    <td>
+                                        {% if row.direction == 'increases' %}
+                                            <span class="badge badge-high">Increases Output</span>
+                                        {% elif row.direction == 'decreases' %}
+                                            <span class="badge badge-low">Decreases Output</span>
+                                        {% else %}
+                                            <span class="badge badge-neutral">Neutral</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="no-print">
+                                        <div class="xai-bar-track" aria-hidden="true">
+                                            <div class="xai-bar-fill {% if row.direction == 'increases' %}is-pos{% elif row.direction == 'decreases' %}is-neg{% endif %}" style="width: {{ ((row.abs_shap / max_abs_contrib) * 100) | round(1) }}%;"></div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <script>
+            (function () {
+                if (typeof Chart === "undefined") {
+                    return;
+                }
+                var xaiData = {{ xai_explanation | tojson }};
+                var uid = {{ xai_uid | tojson }};
+
+                var wfSteps = (xaiData.waterfall && xaiData.waterfall.steps) ? xaiData.waterfall.steps : [];
+                var wfLabels = wfSteps.map(function (s) {
+                    return s.is_other ? s.display_name : (s.display_name + " (" + s.formatted_value + ")");
+                });
+                var wfRanges = wfSteps.map(function (s) { return [s.start, s.end]; });
+                var wfColors = wfSteps.map(function (s) {
+                    return s.shap_value >= 0 ? "#DC2626" : "#16A34A";
+                });
+
+                var wfCanvas = document.getElementById(uid + "_waterfallChart");
+                if (wfCanvas && wfSteps.length > 0) {
+                    new Chart(wfCanvas.getContext("2d"), {
+                        type: "bar",
+                        data: {
+                            labels: wfLabels,
+                            datasets: [{
+                                label: "SHAP Waterfall Step",
+                                data: wfRanges,
+                                backgroundColor: wfColors,
+                                borderRadius: 4,
+                                borderSkipped: false
+                            }]
+                        },
+                        options: {
+                            indexAxis: "y",
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: "#FFFFFF",
+                                    titleColor: "#1F293D",
+                                    bodyColor: "#43526B",
+                                    borderColor: "#D5DFEB",
+                                    borderWidth: 1,
+                                    callbacks: {
+                                        label: function (ctx) {
+                                            var st = wfSteps[ctx.dataIndex];
+                                            var sign = st.shap_value >= 0 ? "+" : "";
+                                            return " Contribution: " + sign + st.shap_value.toFixed(4) +
+                                                " (" + st.start.toFixed(3) + " -> " + st.end.toFixed(3) + ")";
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    title: { display: true, text: xaiData.output_unit_label || "Model Output", color: "#43526B", font: { size: 11 } },
+                                    grid: { color: "#E3EBF5" },
+                                    ticks: { color: "#43526B", font: { size: 11 } }
+                                },
+                                y: {
+                                    grid: { display: false },
+                                    ticks: { color: "#1F293D", font: { size: 11 } }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                var topContrib = (xaiData.contributions || []).slice(0, 10);
+                var cLabels = topContrib.map(function (c) { return c.display_name; });
+                var cValues = topContrib.map(function (c) { return c.shap_value; });
+                var cColors = topContrib.map(function (c) {
+                    return c.shap_value >= 0 ? "#DC2626" : "#16A34A";
+                });
+
+                var cCanvas = document.getElementById(uid + "_contribChart");
+                if (cCanvas && topContrib.length > 0) {
+                    new Chart(cCanvas.getContext("2d"), {
+                        type: "bar",
+                        data: {
+                            labels: cLabels,
+                            datasets: [{
+                                label: "SHAP Value",
+                                data: cValues,
+                                backgroundColor: cColors,
+                                borderRadius: 4
+                            }]
+                        },
+                        options: {
+                            indexAxis: "y",
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    backgroundColor: "#FFFFFF",
+                                    titleColor: "#1F293D",
+                                    bodyColor: "#43526B",
+                                    borderColor: "#D5DFEB",
+                                    borderWidth: 1,
+                                    callbacks: {
+                                        label: function (ctx) {
+                                            var row = topContrib[ctx.dataIndex];
+                                            var sign = row.shap_value >= 0 ? "+" : "";
+                                            return " SHAP: " + sign + row.shap_value.toFixed(4) +
+                                                " | Patient Value: " + row.formatted_value;
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    title: { display: true, text: "Negative (-) Decreases Output  |  Positive (+) Increases Output", color: "#43526B", font: { size: 11 } },
+                                    grid: { color: "#E3EBF5" },
+                                    ticks: { color: "#43526B", font: { size: 11 } }
+                                },
+                                y: {
+                                    grid: { display: false },
+                                    ticks: { color: "#1F293D", font: { size: 11 } }
+                                }
+                            }
+                        }
+                    });
+                }
+            })();
+            </script>
+        {% endif %}
+    {% endif %}
+</section>

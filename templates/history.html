@@ -124,6 +124,7 @@
                     <td class="no-print">
                         <div class="table-actions">
                             <a href="/patient/{{ p.patient_id }}" class="btn btn-secondary btn-sm" aria-label="View heart patient {{ p.patient_id }}">View</a>
+                            <a href="{{ url_for('shap_patient_view', disease_type='heart', patient_id=p.patient_id) }}" class="btn btn-lavender btn-sm" aria-label="View SHAP explanation for {{ p.patient_id }}">SHAP</a>
                             <form method="POST" action="/delete/{{ p.patient_id }}" style="margin:0;" data-confirm-delete="Are you sure you want to permanently delete heart disease record {{ p.patient_id }}?">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-danger-outline btn-sm" aria-label="Delete heart patient {{ p.patient_id }}">Delete</button>

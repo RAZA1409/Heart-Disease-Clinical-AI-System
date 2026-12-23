@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from 'partials/icons.html' import svg_icon %}
+
+{% set topbar_title = "SHAP Patient Explanation" %}
+{% set topbar_badge = module_badge %}
+
+{% block title %}SHAP Explainability | {{ patient.patient_id }}{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block topbar_actions %}
+    <a href="{{ back_to_detail_url }}" class="btn btn-primary btn-sm">Back to Assessment</a>
+    <button type="button" onclick="window.print()" class="btn btn-secondary btn-sm btn-print">Print</button>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div class="page-header-copy">
+        <span class="page-eyebrow">Explainable Clinical AI &bull; {{ module_badge }}</span>
+        <h1 class="page-title title-with-icon">
+            <span class="title-icon-badge {% if disease_type == 'diabetes' %}is-diabetes{% elif disease_type == 'breast_cancer' %}is-lavender{% endif %}" aria-hidden="true">
+                {{ svg_icon(module_icon, 20) }}
+            </span>
+            <span>Individual Patient SHAP Explanation</span>
+        </h1>
+        <p class="page-subtitle">Patient ID: {{ patient.patient_id }} &bull; {{ patient.patient_name | format_patient_name }} &bull; Quantified Feature Contributions</p>
+    </div>
+    <div class="page-header-actions no-print">
+        <a href="{{ back_to_detail_url }}" class="btn btn-primary">&larr; Back to Patient Assessment</a>
+        <a href="{{ analytics_url }}" class="btn btn-lavender">Global Cohort SHAP</a>
+        <a href="{{ history_url }}" class="btn btn-secondary">History</a>
+    </div>
+</div>
+
+<section class="hero-card" aria-label="Assessment Prediction Summary">
+    <div>
+        <div class="patient-meta-tags">
+            <span class="meta-pill meta-pill-mono">ID: {{ patient.patient_id }}</span>
+            <span class="meta-pill">Module: {{ module_label }}</span>
+            <span class="meta-pill">{{ patient.timestamp | format_timestamp }}</span>
+        </div>
+        <h2 class="detail-patient-name">{{ patient.patient_name | format_patient_name }}</h2>
+        <div class="hero-stat-row">
+            <span class="probability-value">{{ patient.probability }}%</span>
+            <span class="badge {% if patient.risk_level == 'LOW' %}badge-low{% elif patient.risk_level == 'MODERATE' %}badge-moderate{% else %}badge-high{% endif %}">
+                {{ patient.risk_level }} RISK
+            </span>
+        </div>
+    </div>
+
+    <div class="hero-summary-box">
+        <div class="summary-metric-row">
+            <div class="summary-metric">
+                <span class="summary-metric-label">Predicted Classification</span>
+                <span class="summary-metric-value">{{ patient.result }}</span>
+            </div>
+            <div class="summary-metric">
+                <span class="summary-metric-label">Risk Category</span>
+                <span class="summary-metric-value">{{ patient.risk_level }}</span>
+            </div>
+            <div class="summary-metric">
+                <span class="summary-metric-label">Explainer Method</span>
+                <span class="summary-metric-value">{{ xai_explanation.explainer_name if xai_explanation and xai_explanation.available else 'Unavailable' }}</span>
+            </div>
+            <div class="summary-metric">
+                <span class="summary-metric-label">Model Architecture</span>
+                <span class="summary-metric-value">{{ xai_explanation.model_name if xai_explanation and xai_explanation.available else module_label }}</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% set xai_is_dedicated_page = true %}
+{% set xai_compact_mode = false %}
+{% set xai_dom_id = 'dedicatedXai' %}
+{% include 'partials/shap_patient_panel.html' %}
+
+{% if xai_explanation and xai_explanation.available %}
+<section class="panel-box" style="margin-top: 18px;">
+    <div class="panel-header">
+        <h4>Static High-Resolution SHAP Waterfall Plot</h4>
+        <a href="{{ url_for('shap_waterfall_png', disease_type=xai_explanation.disease_type, patient_id=xai_explanation.patient_id) }}" class="btn btn-secondary btn-sm no-print" download="{{ patient.patient_id }}_shap_waterfall.png">Download PNG</a>
+    </div>
+    <div class="xai-static-plot-wrap">
+        <img
+            src="{{ url_for('shap_waterfall_png', disease_type=xai_explanation.disease_type, patient_id=xai_explanation.patient_id) }}"
+            alt="SHAP Waterfall plot for patient {{ patient.patient_id }}"
+            class="xai-plot-img">
+    </div>
+</section>
+{% endif %}
+{% endblock %}

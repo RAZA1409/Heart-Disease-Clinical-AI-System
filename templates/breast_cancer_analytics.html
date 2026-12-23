@@ -216,6 +216,11 @@
 </section>
 
 <!-- RECENT PATIENT EVALUATIONS TABLE -->
+{% if global_shap is defined %}
+    {% set global_shap_canvas_id = 'bcGlobalShapChart' %}
+    {% include 'partials/shap_global_panel.html' %}
+{% endif %}
+
 <section class="card">
     <div class="card-header">
         <div>
